@@ -12,6 +12,7 @@ const columnRoutes = require('./routes/columns');
 const taskRoutes = require('./routes/tasks');
 const commentRoutes = require('./routes/comments');
 const notificationRoutes = require('./routes/notifications');
+const aiRoutes = require('./routes/ai');
 const setupSocketIO = require('./socket');
 
 const app = express();
@@ -43,6 +44,7 @@ app.use('/api/columns', columnRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/comments', commentRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Setup WebSockets
 setupSocketIO(io);

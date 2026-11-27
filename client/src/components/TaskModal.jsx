@@ -6,7 +6,10 @@ import {
   Send, 
   Calendar, 
   User, 
-  AlertCircle
+  AlertCircle,
+  Sparkles,
+  Loader2,
+  Bot
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -28,6 +31,8 @@ export default function TaskModal({
   const [loading, setLoading] = useState(true);
   const [newComment, setNewComment] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
+  const [generatingAiBreakdown, setGeneratingAiBreakdown] = useState(false);
+  const [askingAiAssistant, setAskingAiAssistant] = useState(false);
 
   const fetchTaskDetails = async () => {
     try {
@@ -96,7 +101,7 @@ export default function TaskModal({
   };
 
   const handleAddComment = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!newComment.trim() || submittingComment) return;
 
     setSubmittingComment(true);
@@ -114,6 +119,59 @@ export default function TaskModal({
       console.error(e);
     } finally {
       setSubmittingComment(false);
+    }
+  };
+
+  // 1. AI Task Breakdown & Subtasks Generator
+  const handleGenerateAiBreakdown = async () => {
+    if (generatingAiBreakdown) return;
+    setGeneratingAiBreakdown(true);
+
+    try {
+      const res = await api.post('/ai/task-breakdown', {
+        title: task.title,
+        description: task.description || ''
+      });
+
+      const updatedDesc = task.description 
+        ? `${task.description}\n\n${res.data.breakdown}`
+        : res.data.breakdown;
+
+      await handleUpdate('description', updatedDesc);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to generate AI breakdown.');
+    } finally {
+      setGeneratingAiBreakdown(false);
+    }
+  };
+
+  // 2. AI In-Task Discussion Assistant
+  const handleAskAiAssistant = async (prompt) => {
+    if (askingAiAssistant) return;
+    setAskingAiAssistant(true);
+
+    try {
+      const res = await api.post('/ai/task-assistant', {
+        taskId,
+        userPrompt: prompt
+      });
+
+      // Automatically post AI reply to the comment stream
+      const commentRes = await api.post('/comments', {
+        taskId,
+        content: res.data.reply
+      });
+
+      setTask(prev => ({
+        ...prev,
+        comments: [...prev.comments, commentRes.data.comment]
+      }));
+    } catch (err) {
+      console.error(err);
+      alert('Failed to get AI assistant advice.');
+    } finally {
+      setAskingAiAssistant(false);
     }
   };
 
@@ -161,7 +219,22 @@ export default function TaskModal({
             </select>
           </div>
 
-          <div className="flex items-center space-x-1.5">
+          <div className="flex items-center space-x-2">
+            {/* Quick AI Breakdown Action */}
+            <button
+              onClick={handleGenerateAiBreakdown}
+              disabled={generatingAiBreakdown}
+              className="flex items-center space-x-1.5 px-3 py-1 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-lg text-xs font-semibold shadow-xs hover:opacity-90 transition disabled:opacity-50"
+              title="Generate subtasks & acceptance criteria"
+            >
+              {generatingAiBreakdown ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>AI Breakdown</span>
+            </button>
+
             <button
               onClick={handleDelete}
               className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
@@ -226,7 +299,7 @@ export default function TaskModal({
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-2.5 flex items-center space-x-1.5">
               <User className="w-3.5 h-3.5" />
-              <span>Assignees</span>
+              <span>Assignees ({task.assignees?.length || 0})</span>
             </label>
             <div className="flex flex-wrap gap-2">
               {allUsers.map((u) => {
@@ -244,7 +317,7 @@ export default function TaskModal({
                     <img
                       src={u.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name}`}
                       alt={u.name}
-                      className="w-4 h-4 rounded-full object-cover"
+                      className="w-5 h-5 rounded-full object-cover"
                     />
                     <span>{u.name}</span>
                   </button>
@@ -255,23 +328,62 @@ export default function TaskModal({
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">Description</label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-slate-700">Description & Acceptance Criteria</label>
+              <button
+                onClick={handleGenerateAiBreakdown}
+                disabled={generatingAiBreakdown}
+                className="text-xs text-indigo-600 hover:underline flex items-center space-x-1 font-semibold"
+              >
+                <Sparkles className="w-3 h-3 text-indigo-600" />
+                <span>Auto-generate with AI</span>
+              </button>
+            </div>
             <textarea
-              rows={4}
+              rows={6}
               value={task.description || ''}
               onChange={(e) => setTask({ ...task, description: e.target.value })}
               onBlur={(e) => handleUpdate('description', e.target.value)}
-              placeholder="Add more details, requirements, or acceptance criteria..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:bg-white outline-none transition"
+              placeholder="Add task context, engineering steps, or click 'Auto-generate with AI'..."
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:bg-white outline-none transition font-sans leading-relaxed"
             />
           </div>
 
-          {/* Comments & Activity Stream */}
+          {/* Comments & Discussion */}
           <div className="pt-4 border-t border-slate-200">
-            <h4 className="text-xs font-bold text-slate-900 flex items-center space-x-2 mb-4">
+            <h4 className="text-xs font-bold text-slate-900 flex items-center space-x-2 mb-3">
               <MessageSquare className="w-4 h-4 text-indigo-600" />
-              <span>Discussion ({task.comments?.length || 0})</span>
+              <span>Discussion & Team Activity ({task.comments?.length || 0})</span>
             </h4>
+
+            {/* AI Copilot Quick Assistant Chips */}
+            <div className="mb-4 p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-100 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold text-indigo-900 flex items-center space-x-1 mr-1">
+                <Bot className="w-3 h-3 text-indigo-600" />
+                <span>AI Copilot:</span>
+              </span>
+              <button
+                onClick={() => handleAskAiAssistant('Suggest technical next steps and best practices for completing this task.')}
+                disabled={askingAiAssistant}
+                className="text-[10px] font-semibold bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-md transition"
+              >
+                💡 Suggest Next Steps
+              </button>
+              <button
+                onClick={() => handleAskAiAssistant('Analyze potential edge cases, security considerations, and failure modes.')}
+                disabled={askingAiAssistant}
+                className="text-[10px] font-semibold bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-md transition"
+              >
+                ⚠️ Analyze Risks
+              </button>
+              <button
+                onClick={() => handleAskAiAssistant('Summarize the previous team discussion and key decisions made.')}
+                disabled={askingAiAssistant}
+                className="text-[10px] font-semibold bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-md transition"
+              >
+                📝 Summarize Thread
+              </button>
+            </div>
 
             {/* Comment List */}
             <div className="space-y-3 mb-4">

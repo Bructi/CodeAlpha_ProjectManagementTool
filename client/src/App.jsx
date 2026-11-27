@@ -9,6 +9,7 @@ import ListView from './components/ListView';
 import TaskModal from './components/TaskModal';
 import CreateTaskModal from './components/CreateTaskModal';
 import CreateProjectModal from './components/CreateProjectModal';
+import AiCopilotModal from './components/AiCopilotModal';
 import { 
   Kanban, 
   List, 
@@ -16,7 +17,8 @@ import {
   BarChart3, 
   CheckCircle2, 
   Clock, 
-  AlertTriangle 
+  AlertTriangle,
+  Sparkles
 } from 'lucide-react';
 
 export default function App() {
@@ -41,6 +43,7 @@ export default function App() {
   const [createTaskModalOpen, setCreateTaskModalOpen] = useState(false);
   const [targetColumnId, setTargetColumnId] = useState(null);
   const [createProjectModalOpen, setCreateProjectModalOpen] = useState(false);
+  const [aiCopilotModalOpen, setAiCopilotModalOpen] = useState(false);
 
   // Fetch all users
   const fetchUsers = async () => {
@@ -371,6 +374,7 @@ export default function App() {
           setTargetColumnId(colId || null);
           setCreateTaskModalOpen(true);
         }}
+        onOpenAiCopilot={() => setAiCopilotModalOpen(true)}
         allUsers={allUsers}
         onAddMember={handleAddMember}
       />
@@ -411,6 +415,18 @@ export default function App() {
           >
             <BarChart3 className="w-3.5 h-3.5" />
             <span>Insights</span>
+          </button>
+
+          <div className="h-4 w-px bg-slate-300 mx-1" />
+
+          {/* Quick AI Sprint Briefing Action */}
+          <button
+            onClick={() => setAiCopilotModalOpen(true)}
+            className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/80 transition"
+            title="Open AI Sprint Intelligence"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600 animate-pulse" />
+            <span>AI Copilot</span>
           </button>
         </div>
 
@@ -579,6 +595,30 @@ export default function App() {
           onProjectCreated={(newProject) => {
             setProjects(prev => [newProject, ...prev]);
             selectProject(newProject);
+          }}
+        />
+      )}
+
+      {/* AI Copilot & Sprint Intelligence Modal */}
+      {aiCopilotModalOpen && (
+        <AiCopilotModal
+          currentProject={currentProject}
+          columns={columns}
+          allUsers={allUsers}
+          onClose={() => setAiCopilotModalOpen(false)}
+          onTasksBatchCreated={(newItems) => {
+            // Update columns state with all newly created tasks
+            setColumns(prev => {
+              let updated = [...prev];
+              for (const item of newItems) {
+                updated = updated.map(c => 
+                  c.id === item.columnId 
+                    ? { ...c, tasks: [...c.tasks, item.task] } 
+                    : c
+                );
+              }
+              return updated;
+            });
           }}
         />
       )}

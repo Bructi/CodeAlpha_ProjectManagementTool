@@ -134,33 +134,40 @@ export default function AuthPage() {
         {/* Quick Demo Switcher */}
         <div className="mt-8 pt-6 border-t border-slate-100">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center mb-3">
-            Quick 1-Click Demo Profiles
+            Quick 1-Click Leadership & Team Profiles
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-2">
+            <button
+              onClick={() => handleQuickLogin('elena@pulse.dev')}
+              className="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
+            >
+              <div className="text-xs font-bold text-slate-900 truncate">Elena</div>
+              <div className="text-[10px] text-indigo-600 font-semibold">CEO</div>
+            </button>
+            <button
+              onClick={() => handleQuickLogin('priya@pulse.dev')}
+              className="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
+            >
+              <div className="text-xs font-bold text-slate-900 truncate">Priya</div>
+              <div className="text-[10px] text-indigo-600 font-semibold">CTO</div>
+            </button>
             <button
               onClick={() => handleQuickLogin('alex@pulse.dev')}
-              className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
+              className="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
             >
               <div className="text-xs font-bold text-slate-900 truncate">Alex</div>
-              <div className="text-[10px] text-indigo-600 font-semibold">Admin</div>
+              <div className="text-[10px] text-indigo-600 font-semibold">Architect</div>
             </button>
             <button
               onClick={() => handleQuickLogin('sarah@pulse.dev')}
-              className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
+              className="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
             >
               <div className="text-xs font-bold text-slate-900 truncate">Sarah</div>
-              <div className="text-[10px] text-indigo-600 font-semibold">Lead</div>
-            </button>
-            <button
-              onClick={() => handleQuickLogin('david@pulse.dev')}
-              className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
-            >
-              <div className="text-xs font-bold text-slate-900 truncate">David</div>
-              <div className="text-[10px] text-indigo-600 font-semibold">Engineer</div>
+              <div className="text-[10px] text-indigo-600 font-semibold">Frontend</div>
             </button>
           </div>
           <div className="text-center text-[11px] text-slate-500 mt-3">
-            Password: <span className="font-mono font-semibold text-slate-800">password123</span>
+            Password for all profiles: <span className="font-mono font-semibold text-slate-800">password123</span>
           </div>
         </div>
       </div>

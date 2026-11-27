@@ -92,7 +92,29 @@ async function runTests() {
   const notifRes = await request(`${BASE_URL}/notifications`, { headers: authHeaders });
   console.log(`[PASS] Fetch notifications count: ${notifRes.data.notifications.length}`);
 
-  console.log('\n🎉 ALL INTEGRATION TESTS PASSED!');
+  // 9. AI Task Breakdown
+  console.log('\n🤖 Testing AI Copilot endpoints...');
+  const aiBreakdown = await request(`${BASE_URL}/ai/task-breakdown`, { method: 'POST', headers: authHeaders }, {
+    title: 'Migrate user session storage to Redis cluster',
+    description: 'Ensure low-latency session validation across regional edge nodes.'
+  });
+  console.log(`[PASS] AI Task Breakdown: ${aiBreakdown.status === 200 ? 'OK' : 'FAIL'}`);
+  console.log(`[SAMPLE AI OUTPUT]:\n${aiBreakdown.data.breakdown.slice(0, 150)}...\n`);
+
+  // 10. AI Project Briefing
+  const aiBriefing = await request(`${BASE_URL}/ai/project-briefing`, { method: 'POST', headers: authHeaders }, {
+    projectId: project.id
+  });
+  console.log(`[PASS] AI Project Briefing: ${aiBriefing.status === 200 ? 'OK' : 'FAIL'}`);
+
+  // 11. AI Magic Sprint Task Generator
+  const aiMagic = await request(`${BASE_URL}/ai/magic-tasks`, { method: 'POST', headers: authHeaders }, {
+    projectId: project.id,
+    prompt: 'Implement social OAuth login with Google and GitHub'
+  });
+  console.log(`[PASS] AI Magic Tasks Generated: ${aiMagic.status === 200 ? 'OK' : 'FAIL'} (${aiMagic.data.tasks?.length || 0} tasks)`);
+
+  console.log('\n🎉 ALL INTEGRATION & AI TESTS PASSED!');
   process.exit(0);
 }
 

@@ -6,7 +6,8 @@ import {
   LogOut, 
   ChevronDown, 
   Radio,
-  CheckCircle2
+  CheckCircle2,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -18,6 +19,7 @@ export default function Navbar({
   onSelectProject, 
   onOpenCreateProject,
   onOpenCreateTask,
+  onOpenAiCopilot,
   allUsers,
   onAddMember
 }) {
@@ -122,12 +124,22 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* Right: Actions, Notifications & Profile */}
-      <div className="flex items-center space-x-3">
+      {/* Right: Actions, AI Copilot, Notifications & Profile */}
+      <div className="flex items-center space-x-2.5">
+        {/* Prominent AI Copilot Button */}
+        <button
+          onClick={onOpenAiCopilot}
+          className="flex items-center space-x-1.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:opacity-95 active:scale-95 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition shadow-xs"
+          title="Open AI Copilot & Sprint Generator"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+          <span>AI Copilot</span>
+        </button>
+
         {/* New Task Button */}
         <button
           onClick={onOpenCreateTask}
-          className="flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition shadow-xs"
+          className="flex items-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition shadow-xs"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>New Task</span>
@@ -138,7 +150,7 @@ export default function Navbar({
         <button
           onClick={() => setMembersModalOpen(true)}
           className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
-          title="Project Members"
+          title="Project Members & Leadership"
         >
           <Users className="w-4 h-4" />
         </button>
@@ -171,9 +183,12 @@ export default function Navbar({
       {/* Members Modal */}
       {membersModalOpen && (
         <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-elevated animate-in zoom-in-95 duration-150">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 shadow-elevated animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-sm font-bold text-slate-900">Project Collaborators</h3>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Project Collaborators & Executives</h3>
+                <p className="text-[11px] text-slate-500">{currentProject?.members?.length || 0} members collaborating in {currentProject?.name}</p>
+              </div>
               <button
                 onClick={() => setMembersModalOpen(false)}
                 className="text-xs text-slate-500 hover:text-slate-800 font-semibold"
@@ -183,24 +198,21 @@ export default function Navbar({
             </div>
             
             <div className="mt-4">
-              <p className="text-xs text-slate-600 mb-3">
-                Team members collaborating in <span className="text-slate-900 font-bold">{currentProject?.name}</span>:
-              </p>
-              <div className="space-y-2 max-h-56 overflow-y-auto mb-4">
+              <div className="space-y-2 max-h-72 overflow-y-auto mb-4 pr-1">
                 {currentProject?.members?.map((m) => (
-                  <div key={m.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div key={m.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100/60 transition">
                     <div className="flex items-center space-x-3">
                       <img
                         src={m.user.avatarUrl}
                         alt={m.user.name}
-                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white"
+                        className="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow-xs"
                       />
                       <div>
-                        <div className="text-xs font-semibold text-slate-900">{m.user.name}</div>
+                        <div className="text-xs font-bold text-slate-900">{m.user.name}</div>
                         <div className="text-[11px] text-slate-500">{m.user.email}</div>
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200 shadow-xs">
+                    <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white text-indigo-700 border border-slate-200 shadow-xs">
                       {m.role}
                     </span>
                   </div>
