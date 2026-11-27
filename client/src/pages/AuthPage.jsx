@@ -36,32 +36,32 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col justify-center items-center p-4 select-none relative overflow-hidden">
-      {/* Subtle modern light gradient blur */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-indigo-100/70 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-teal-100/70 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4 select-none relative overflow-hidden">
+      {/* Background radial gradients */}
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-indigo-100/60 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-emerald-100/60 rounded-full blur-3xl pointer-events-none" />
 
       {/* Brand Header */}
       <div className="text-center mb-8 relative z-10">
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white border border-hairline shadow-subtle mb-4">
-          <FolderKanban className="w-7 h-7 text-brand" />
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white border border-slate-200 shadow-card mb-4">
+          <FolderKanban className="w-7 h-7 text-indigo-600" />
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-ink font-sans">
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 font-sans">
           Pulse
         </h1>
-        <p className="text-xs text-ink-subtle mt-2 max-w-sm font-medium">
+        <p className="text-xs text-slate-500 mt-2 max-w-sm font-medium">
           Collaborative workspace tool with real-time multiplayer updates.
         </p>
       </div>
 
       {/* Auth Card */}
-      <div className="w-full max-w-md bg-white border border-hairline rounded-2xl p-8 shadow-elevated relative z-10">
+      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 shadow-elevated relative z-10">
         {/* Tab Switcher */}
-        <div className="flex border-b border-hairline mb-6">
+        <div className="flex border-b border-slate-200 mb-6">
           <button
             onClick={() => { setIsRegister(false); setError(''); }}
             className={`flex-1 pb-3 text-xs font-bold tracking-wide transition border-b-2 ${
-              !isRegister ? 'border-brand text-brand' : 'border-transparent text-ink-subtle hover:text-ink'
+              !isRegister ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             Sign In
@@ -69,7 +69,7 @@ export default function AuthPage() {
           <button
             onClick={() => { setIsRegister(true); setError(''); }}
             className={`flex-1 pb-3 text-xs font-bold tracking-wide transition border-b-2 ${
-              isRegister ? 'border-brand text-brand' : 'border-transparent text-ink-subtle hover:text-ink'
+              isRegister ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             Create Account
@@ -77,7 +77,7 @@ export default function AuthPage() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
             {error}
           </div>
         )}
@@ -85,46 +85,46 @@ export default function AuthPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {isRegister && (
             <div>
-              <label className="block text-xs font-semibold text-ink mb-1.5">Full Name</label>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">Full Name</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Alex Rivera"
-                className="w-full bg-surface-3/50 border border-hairline rounded-xl px-3.5 py-2.5 text-xs text-ink placeholder:text-ink-tertiary focus:border-brand focus:bg-white outline-none transition"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:bg-white outline-none transition"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-ink mb-1.5">Email Address</label>
+            <label className="block text-xs font-bold text-slate-800 mb-1.5">Email Address</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="alex@pulse.dev"
-              className="w-full bg-surface-3/50 border border-hairline rounded-xl px-3.5 py-2.5 text-xs text-ink placeholder:text-ink-tertiary focus:border-brand focus:bg-white outline-none transition"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:bg-white outline-none transition"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink mb-1.5">Password</label>
+            <label className="block text-xs font-bold text-slate-800 mb-1.5">Password</label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full bg-surface-3/50 border border-hairline rounded-xl px-3.5 py-2.5 text-xs text-ink placeholder:text-ink-tertiary focus:border-brand focus:bg-white outline-none transition"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:bg-white outline-none transition"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-3 bg-brand hover:bg-brand-hover active:bg-brand-focus disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-2 transition shadow-sm"
+            className="w-full mt-3 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-2 transition shadow-xs"
           >
             <span>{isRegister ? 'Create Workspace Account' : 'Continue to Projects'}</span>
             <ArrowRight className="w-4 h-4" />
@@ -132,35 +132,35 @@ export default function AuthPage() {
         </form>
 
         {/* Quick Demo Switcher */}
-        <div className="mt-8 pt-6 border-t border-hairline">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle text-center mb-3">
+        <div className="mt-8 pt-6 border-t border-slate-100">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center mb-3">
             Quick 1-Click Demo Profiles
           </div>
           <div className="grid grid-cols-3 gap-2">
             <button
               onClick={() => handleQuickLogin('alex@pulse.dev')}
-              className="p-2.5 rounded-xl bg-surface-3/70 hover:bg-indigo-50 hover:border-brand/40 border border-hairline text-center transition"
+              className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
             >
-              <div className="text-xs font-bold text-ink truncate">Alex</div>
-              <div className="text-[10px] text-brand font-medium">Admin</div>
+              <div className="text-xs font-bold text-slate-900 truncate">Alex</div>
+              <div className="text-[10px] text-indigo-600 font-semibold">Admin</div>
             </button>
             <button
               onClick={() => handleQuickLogin('sarah@pulse.dev')}
-              className="p-2.5 rounded-xl bg-surface-3/70 hover:bg-indigo-50 hover:border-brand/40 border border-hairline text-center transition"
+              className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
             >
-              <div className="text-xs font-bold text-ink truncate">Sarah</div>
-              <div className="text-[10px] text-brand font-medium">Lead</div>
+              <div className="text-xs font-bold text-slate-900 truncate">Sarah</div>
+              <div className="text-[10px] text-indigo-600 font-semibold">Lead</div>
             </button>
             <button
               onClick={() => handleQuickLogin('david@pulse.dev')}
-              className="p-2.5 rounded-xl bg-surface-3/70 hover:bg-indigo-50 hover:border-brand/40 border border-hairline text-center transition"
+              className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 text-center transition"
             >
-              <div className="text-xs font-bold text-ink truncate">David</div>
-              <div className="text-[10px] text-brand font-medium">Engineer</div>
+              <div className="text-xs font-bold text-slate-900 truncate">David</div>
+              <div className="text-[10px] text-indigo-600 font-semibold">Engineer</div>
             </button>
           </div>
-          <div className="text-center text-[11px] text-ink-subtle mt-3">
-            Password: <span className="font-mono font-semibold text-ink">password123</span>
+          <div className="text-center text-[11px] text-slate-500 mt-3">
+            Password: <span className="font-mono font-semibold text-slate-800">password123</span>
           </div>
         </div>
       </div>

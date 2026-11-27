@@ -3,10 +3,10 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    background-color: #f8fafc;
-    color: #0f172a;
-    overflow-x: hidden;
+  html, body {
+    background-color: #f8fafc !important;
+    color: #0f172a !important;
+    min-height: 100vh;
   }
 }
 
@@ -24,12 +24,4 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
-}
-
-/* Motion transition helper */
-.motion-card {
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease;
-}
-.motion-card:hover {
-  transform: translateY(-2px);
 }

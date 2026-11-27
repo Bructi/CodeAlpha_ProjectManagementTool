@@ -13,7 +13,6 @@ import {
   Kanban, 
   List, 
   Search, 
-  Filter, 
   BarChart3, 
   CheckCircle2, 
   Clock, 
@@ -36,7 +35,6 @@ export default function App() {
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
-  const [assigneeFilter, setAssigneeFilter] = useState('ALL');
 
   // Modals state
   const [activeTaskId, setActiveTaskId] = useState(null);
@@ -116,7 +114,6 @@ export default function App() {
   useEffect(() => {
     if (!socket || !currentProject) return;
 
-    // Task moved by peer
     socket.on('task_moved', ({ taskId, sourceColumnId, targetColumnId, newOrder }) => {
       setColumns(prevColumns => {
         let movedTask = null;
@@ -147,7 +144,6 @@ export default function App() {
       });
     });
 
-    // Task created by peer
     socket.on('task_created', ({ task, columnId }) => {
       setColumns(prevColumns =>
         prevColumns.map(col => {
@@ -160,7 +156,6 @@ export default function App() {
       );
     });
 
-    // Task updated by peer
     socket.on('task_updated', (updatedTask) => {
       setColumns(prevColumns =>
         prevColumns.map(col => ({
@@ -170,7 +165,6 @@ export default function App() {
       );
     });
 
-    // Task deleted by peer
     socket.on('task_deleted', ({ taskId, columnId }) => {
       setColumns(prevColumns =>
         prevColumns.map(col =>
@@ -181,7 +175,6 @@ export default function App() {
       );
     });
 
-    // Column created by peer
     socket.on('column_created', (newCol) => {
       setColumns(prev => [...prev, { ...newCol, tasks: [] }]);
     });
@@ -328,13 +321,10 @@ export default function App() {
         `${currentProject?.key}-${t.taskNumber}`.toLowerCase().includes(searchQuery.toLowerCase());
       
       const matchesPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
-      
-      const matchesAssignee = assigneeFilter === 'ALL' || 
-        t.assignees?.some(a => a.userId === assigneeFilter);
 
-      return matchesSearch && matchesPriority && matchesAssignee;
+      return matchesSearch && matchesPriority;
     });
-  }, [allFlattenedTasks, searchQuery, priorityFilter, assigneeFilter, currentProject?.key]);
+  }, [allFlattenedTasks, searchQuery, priorityFilter, currentProject?.key]);
 
   // Filtered columns for Kanban view
   const filteredColumns = useMemo(() => {
@@ -346,14 +336,11 @@ export default function App() {
           `${currentProject?.key}-${t.taskNumber}`.toLowerCase().includes(searchQuery.toLowerCase());
         
         const matchesPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
-        
-        const matchesAssignee = assigneeFilter === 'ALL' || 
-          t.assignees?.some(a => a.userId === assigneeFilter);
 
-        return matchesSearch && matchesPriority && matchesAssignee;
+        return matchesSearch && matchesPriority;
       })
     }));
-  }, [columns, searchQuery, priorityFilter, assigneeFilter, currentProject?.key]);
+  }, [columns, searchQuery, priorityFilter, currentProject?.key]);
 
   // Project Progress stats
   const totalTasksCount = allFlattenedTasks.length;
@@ -362,8 +349,8 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-canvas flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-brand border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -373,7 +360,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col font-sans select-none">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans select-none">
       {/* 1. Primary Top Navigation */}
       <Navbar
         projects={projects}
@@ -388,16 +375,16 @@ export default function App() {
         onAddMember={handleAddMember}
       />
 
-      {/* 2. Workspace Subheader Toolbar (Maximizing Viewport Utility & Aesthetics) */}
-      <div className="border-b border-hairline bg-white/70 px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-14 z-20 backdrop-blur-xs">
-        {/* Left: View Modes */}
-        <div className="flex items-center space-x-1 bg-surface-3 p-1 rounded-xl border border-hairline">
+      {/* 2. Workspace Subheader Toolbar */}
+      <div className="border-b border-slate-200 bg-white px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-14 z-20 shadow-xs">
+        {/* Left: View Mode Toggle */}
+        <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
           <button
             onClick={() => setViewMode('board')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               viewMode === 'board'
-                ? 'bg-white text-brand shadow-xs'
-                : 'text-ink-subtle hover:text-ink'
+                ? 'bg-white text-indigo-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Kanban className="w-3.5 h-3.5" />
@@ -407,8 +394,8 @@ export default function App() {
             onClick={() => setViewMode('list')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               viewMode === 'list'
-                ? 'bg-white text-brand shadow-xs'
-                : 'text-ink-subtle hover:text-ink'
+                ? 'bg-white text-indigo-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <List className="w-3.5 h-3.5" />
@@ -418,8 +405,8 @@ export default function App() {
             onClick={() => setViewMode('analytics')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               viewMode === 'analytics'
-                ? 'bg-white text-brand shadow-xs'
-                : 'text-ink-subtle hover:text-ink'
+                ? 'bg-white text-indigo-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" />
@@ -431,13 +418,13 @@ export default function App() {
         <div className="flex items-center space-x-2.5 flex-1 max-w-md">
           {/* Search Box */}
           <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-tertiary" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter tasks by name or key..."
-              className="w-full bg-white border border-hairline rounded-lg pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-tertiary focus:border-brand focus:ring-1 focus:ring-brand outline-none shadow-xs transition"
+              placeholder="Search tasks..."
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 outline-none transition"
             />
           </div>
 
@@ -445,7 +432,7 @@ export default function App() {
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="bg-white border border-hairline rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink focus:border-brand outline-none shadow-xs cursor-pointer"
+            className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:bg-white focus:border-indigo-600 outline-none cursor-pointer"
           >
             <option value="ALL">All Priorities</option>
             <option value="URGENT">Urgent</option>
@@ -456,16 +443,16 @@ export default function App() {
         </div>
 
         {/* Right: Progress Meter */}
-        <div className="hidden lg:flex items-center space-x-3 bg-surface-3/80 px-3 py-1.5 rounded-xl border border-hairline">
+        <div className="hidden lg:flex items-center space-x-3 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
           <div className="flex flex-col text-right">
-            <span className="text-[11px] font-bold text-ink">
+            <span className="text-[11px] font-bold text-slate-900">
               {doneTasksCount} / {totalTasksCount} completed
             </span>
-            <span className="text-[10px] text-brand font-semibold">{progressPercent}% progress</span>
+            <span className="text-[10px] text-indigo-700 font-semibold">{progressPercent}% progress</span>
           </div>
           <div className="w-20 h-2 bg-slate-200 rounded-full overflow-hidden">
             <div
-              className="h-full bg-brand transition-all duration-300 rounded-full"
+              className="h-full bg-indigo-600 transition-all duration-300 rounded-full"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -476,7 +463,7 @@ export default function App() {
       <main className="flex-1 flex overflow-hidden">
         {loadingBoard ? (
           <div className="flex-1 flex items-center justify-center">
-            <div className="w-8 h-8 rounded-full border-2 border-brand border-t-transparent animate-spin" />
+            <div className="w-8 h-8 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
           </div>
         ) : viewMode === 'board' ? (
           <KanbanBoard
@@ -502,39 +489,38 @@ export default function App() {
           /* Analytics & Insights View */
           <div className="flex-1 p-8 overflow-y-auto max-w-6xl mx-auto w-full space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="bg-white border border-hairline p-5 rounded-2xl shadow-card">
+              <div className="bg-white border border-slate-200 p-5 rounded-2xl shadow-card">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-ink-subtle uppercase">Total Velocity</span>
-                  <CheckCircle2 className="w-4 h-4 text-semantic-success" />
+                  <span className="text-xs font-bold text-slate-500 uppercase">Total Velocity</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 </div>
-                <div className="text-2xl font-black text-ink">{totalTasksCount} Tasks</div>
-                <div className="text-xs text-ink-subtle mt-1">{doneTasksCount} marked complete</div>
+                <div className="text-2xl font-black text-slate-900">{totalTasksCount} Tasks</div>
+                <div className="text-xs text-slate-500 mt-1">{doneTasksCount} marked complete</div>
               </div>
 
-              <div className="bg-white border border-hairline p-5 rounded-2xl shadow-card">
+              <div className="bg-white border border-slate-200 p-5 rounded-2xl shadow-card">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-ink-subtle uppercase">Active Workflows</span>
-                  <Clock className="w-4 h-4 text-brand" />
+                  <span className="text-xs font-bold text-slate-500 uppercase">Active Columns</span>
+                  <Clock className="w-4 h-4 text-indigo-600" />
                 </div>
-                <div className="text-2xl font-black text-ink">{columns.length} Columns</div>
-                <div className="text-xs text-ink-subtle mt-1">Full-funnel project lifecycle</div>
+                <div className="text-2xl font-black text-slate-900">{columns.length} Columns</div>
+                <div className="text-xs text-slate-500 mt-1">Full workflow lifecycle</div>
               </div>
 
-              <div className="bg-white border border-hairline p-5 rounded-2xl shadow-card">
+              <div className="bg-white border border-slate-200 p-5 rounded-2xl shadow-card">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-ink-subtle uppercase">Urgent Blockers</span>
+                  <span className="text-xs font-bold text-slate-500 uppercase">Urgent Blockers</span>
                   <AlertTriangle className="w-4 h-4 text-rose-500" />
                 </div>
                 <div className="text-2xl font-black text-rose-600">
                   {allFlattenedTasks.filter(t => t.priority === 'URGENT').length} Urgent
                 </div>
-                <div className="text-xs text-ink-subtle mt-1">Requires immediate attention</div>
+                <div className="text-xs text-slate-500 mt-1">Requires immediate attention</div>
               </div>
             </div>
 
-            {/* Column Distribution Table */}
-            <div className="bg-white border border-hairline rounded-2xl p-6 shadow-card">
-              <h3 className="text-sm font-bold text-ink mb-4">Task Distribution by Column</h3>
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-card">
+              <h3 className="text-sm font-bold text-slate-900 mb-4">Task Distribution by Column</h3>
               <div className="space-y-3">
                 {columns.map(col => {
                   const count = col.tasks?.length || 0;
@@ -542,12 +528,12 @@ export default function App() {
                   return (
                     <div key={col.id} className="space-y-1">
                       <div className="flex justify-between text-xs font-semibold">
-                        <span className="text-ink">{col.name}</span>
-                        <span className="text-ink-subtle">{count} tasks ({pct}%)</span>
+                        <span className="text-slate-900">{col.name}</span>
+                        <span className="text-slate-500">{count} tasks ({pct}%)</span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-brand rounded-full transition-all duration-300"
+                          className="h-full bg-indigo-600 rounded-full transition-all duration-300"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
