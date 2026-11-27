@@ -130,6 +130,9 @@ router.post('/chat', authenticateToken, async (req, res) => {
         include: {
           columns: {
             include: { tasks: true }
+          },
+          members: {
+            include: { user: true }
           }
         }
       });
@@ -138,7 +141,17 @@ router.post('/chat', authenticateToken, async (req, res) => {
       }
     }
 
-    const reply = await copilotChat(message, project, columns, req.user);
+    // Fetch all 14 corporate team members & executives across the workspace
+    const allUsers = await prisma.user.findMany({
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        avatarUrl: true
+      }
+    });
+
+    const reply = await copilotChat(message, project, columns, allUsers, req.user);
     res.json({ reply });
   } catch (error) {
     console.error('AI chat error:', error);

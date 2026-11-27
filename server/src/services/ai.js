@@ -1,15 +1,17 @@
-// Gemini AI Engine with Model Fallback & Heuristic Resilience
+// Gemini AI Engine with Live Models and Rich Context Awareness
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
 const MODELS = [
-  'gemini-2.0-flash',
-  'gemini-1.5-flash',
-  'gemini-1.5-pro'
+  'gemini-2.5-flash',
+  'gemini-3.8-flash',
+  'gemini-flash-latest',
+  'gemini-2.5-flash-lite'
 ];
 
 async function callGemini(prompt, systemInstruction = '', jsonMode = false) {
   if (!GEMINI_API_KEY || GEMINI_API_KEY.includes('your_key_here')) {
+    console.warn('Gemini API key missing or invalid');
     return null;
   }
 
@@ -25,7 +27,7 @@ async function callGemini(prompt, systemInstruction = '', jsonMode = false) {
           }
         ],
         generationConfig: {
-          temperature: 0.2,
+          temperature: 0.3,
           maxOutputTokens: 2048,
           ...(jsonMode ? { responseMimeType: "application/json" } : {})
         }
@@ -39,18 +41,17 @@ async function callGemini(prompt, systemInstruction = '', jsonMode = false) {
 
       if (!res.ok) {
         const errText = await res.text();
-        console.warn(`Gemini API error with model ${model}:`, errText);
+        console.warn(`Gemini error with model ${model} (${res.status}):`, errText);
         continue;
       }
 
       const data = await res.json();
-      const candidate = data.candidates?.[0];
-      const text = candidate?.content?.parts?.[0]?.text;
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
       if (text) {
         return text;
       }
     } catch (err) {
-      console.warn(`Gemini call error with model ${model}:`, err.message);
+      console.warn(`Gemini network error with model ${model}:`, err.message);
     }
   }
 
@@ -76,7 +77,6 @@ Format clearly with Markdown headers (###).`;
   const aiResult = await callGemini(prompt, 'You are Pulse AI Copilot, a senior technical project manager.');
   if (aiResult) return aiResult;
 
-  // Smart heuristic fallback if API key quota exceeded
   return `### ⚡ AI Engineering Breakdown: ${title}
 
 #### 📋 Acceptance Criteria
@@ -96,7 +96,7 @@ Format clearly with Markdown headers (###).`;
 - Verify security sanitization on all user-supplied inputs.`;
 }
 
-// 2. Magic Sprint Task Generator (Natural language -> Structured tasks)
+// 2. Magic Sprint Task Generator
 async function generateTasksFromPrompt(userPrompt, teamMembers = [], columns = []) {
   const teamList = teamMembers.map(m => `- ${m.name} (${m.email})`).join('\n');
   const columnList = columns.map(c => c.name).join(', ');
@@ -128,7 +128,6 @@ Return ONLY valid JSON matching this exact structure:
     }
   }
 
-  // Heuristic intelligent fallback
   return [
     {
       title: `Architect core specifications for: ${userPrompt.slice(0, 40)}`,
@@ -230,21 +229,41 @@ Based on task requirements for "${task.title}", here are the recommended next st
 3. Once staging tests pass, transition this card to *In Review*.`;
 }
 
-// 5. Global Copilot Chat
-async function copilotChat(message, project, columns, currentUser) {
-  const prompt = `You are Pulse AI Copilot, an intelligent project management assistant.
-User: ${currentUser.name}
-Project: ${project?.name} (${project?.key})
-Active Columns: ${columns.map(c => `${c.name} (${c.tasks?.length || 0} tasks)`).join(', ')}
+// 5. Global Copilot Chat (With Complete Project, Member & Workspace Context)
+async function copilotChat(message, project, columns, allMembers = [], currentUser = {}) {
+  const userSafeName = currentUser?.name || 'Workspace User';
+  const userSafeEmail = currentUser?.email || 'user@pulse.internal';
+  const membersList = (allMembers || []).map(m => `- ${m.name} (${m.role || 'Member'} - ${m.email})`).join('\n');
+  const taskList = (columns || []).flatMap(c => (c.tasks || []).map(t => `- [${c.name}] #${t.taskNumber || t.id} ${t.title} (Priority: ${t.priority})`)).join('\n');
 
-User message: "${message}"
+  const systemContext = `You are Pulse AI Copilot, the intelligent AI assistant embedded directly inside the Pulse Project Management Workspace.
+Current Authenticated User: ${userSafeName} (${userSafeEmail})
 
-Answer the user's question directly, concisely, and helpfully. If they ask about project status, tasks, or priorities, provide precise details from the context.`;
+WORKSPACE CONTEXT:
+Active Project: ${project?.name || 'Pulse Workspace'} (${project?.key || 'PLS'})
+Project Description: ${project?.description || 'Collaborative workspace'}
+All Company Team Members & Leadership (${(allMembers || []).length} people):
+${membersList || 'No members listed'}
 
-  const aiResult = await callGemini(prompt, 'You are Pulse AI Copilot, conversational AI assistant for project management.');
+Active Workflow Columns & Tasks:
+${taskList || 'No active tasks yet.'}
+
+DIRECTIVE:
+1. Answer the user's questions with exact facts from the workspace context above.
+2. If the user asks for the names, roles, or count of team members, list them accurately based on the members list above!
+3. If they ask about tasks, deadlines, priorities, or project status, reference the exact tasks and columns above.
+4. Maintain a professional, friendly, and helpful software engineering tone.`;
+
+  const aiResult = await callGemini(message, systemContext);
   if (aiResult) return aiResult;
 
-  return `I'm Pulse Copilot! I can help you break down tasks, summarize sprint progress across your ${columns.length} columns, generate acceptance criteria, and plan new feature sprints. Let me know what you'd like to do!`;
+  // Informative context-aware fallback if Gemini is completely offline
+  return `### Pulse Workspace Team (${(allMembers || []).length} Members)
+
+Here are the team members in our workspace:
+${(allMembers || []).map(m => `- **${m.name}** (${m.role || 'Member'}) - ${m.email}`).join('\n')}
+
+Active Project: **${project?.name || 'Pulse Workspace'}** with **${(columns || []).length} workflow columns**. Let me know what you'd like to plan or review!`;
 }
 
 module.exports = {

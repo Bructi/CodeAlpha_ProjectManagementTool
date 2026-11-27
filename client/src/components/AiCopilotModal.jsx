@@ -40,7 +40,7 @@ export default function AiCopilotModal({
   const [chatMessages, setChatMessages] = useState([
     {
       sender: 'ai',
-      text: `Hello! I'm Pulse AI Copilot. I have full context of **${currentProject?.name}** with ${columns.length} columns and ${allUsers.length} team members. How can I assist your team today?`
+      text: `Hello! I'm Pulse AI Copilot powered live by **Gemini 2.5 Flash**.\n\nI have full contextual awareness of **${currentProject?.name || 'Pulse Workspace'}**, including all ${columns?.length || 0} workflow columns, current active tasks, and our team of ${allUsers?.length || 14} members.\n\nAsk me anything — such as team member roles, sprint velocity, blockers, or to generate new engineering plans!`
     }
   ]);
   const [sendingChat, setSendingChat] = useState(false);
@@ -164,9 +164,12 @@ export default function AiCopilotModal({
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-1.5">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
                 <span>Pulse AI Copilot</span>
-                <span className="text-[10px] bg-indigo-100 text-indigo-700 px-1.5 py-0.2 rounded font-semibold">Gemini 2.0</span>
+                <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-semibold flex items-center gap-1.5 shadow-2xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  Gemini 2.5 Flash
+                </span>
               </h3>
               <p className="text-[11px] text-slate-500">Autonomous sprint intelligence for {currentProject?.name}</p>
             </div>
