@@ -27,15 +27,17 @@ export default function Navbar({
   const [membersModalOpen, setMembersModalOpen] = useState(false);
 
   return (
-    <header className="h-14 border-b border-hairline bg-surface-1/90 backdrop-blur-md px-4 flex items-center justify-between sticky top-0 z-30 select-none">
+    <header className="h-14 border-b border-hairline bg-white/95 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-30 select-none shadow-subtle">
       {/* Left: Brand & Project Switcher */}
       <div className="flex items-center space-x-4">
-        <div className="flex items-center space-x-2">
-          <div className="w-7 h-7 rounded-md bg-brand flex items-center justify-center shadow-glow">
+        <div className="flex items-center space-x-2.5">
+          <div className="w-8 h-8 rounded-lg bg-brand flex items-center justify-center shadow-sm">
             <FolderKanban className="w-4 h-4 text-white" />
           </div>
-          <span className="font-semibold text-sm tracking-tight text-ink font-sans">Pulse</span>
-          <span className="text-xs px-1.5 py-0.5 rounded bg-surface-3 text-ink-subtle border border-hairline">Linear OS</span>
+          <div className="flex flex-col">
+            <span className="font-bold text-sm tracking-tight text-ink font-sans leading-none">Pulse</span>
+            <span className="text-[10px] text-ink-subtle font-medium">Workspace OS</span>
+          </div>
         </div>
 
         <div className="h-4 w-px bg-hairline" />
@@ -44,22 +46,24 @@ export default function Navbar({
         <div className="relative">
           <button
             onClick={() => setProjectDropdownOpen(!projectDropdownOpen)}
-            className="flex items-center space-x-2 px-2.5 py-1.5 rounded-md hover:bg-surface-2 border border-hairline hover:border-hairline-strong transition text-xs font-medium text-ink"
+            className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-surface-3/80 hover:bg-slate-200/60 border border-hairline transition text-xs font-semibold text-ink"
           >
-            <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-            <span className="max-w-[160px] truncate">{currentProject?.name || 'Select Project'}</span>
-            <span className="text-ink-subtle font-mono text-[10px] bg-surface-3 px-1 rounded">{currentProject?.key}</span>
+            <span className="w-2 h-2 rounded-full bg-brand" />
+            <span className="max-w-[180px] truncate">{currentProject?.name || 'Select Project'}</span>
+            <span className="text-brand font-mono text-[10px] bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100">
+              {currentProject?.key}
+            </span>
             <ChevronDown className="w-3.5 h-3.5 text-ink-subtle" />
           </button>
 
           {projectDropdownOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setProjectDropdownOpen(false)} />
-              <div className="absolute left-0 mt-1 w-64 bg-surface-2 border border-hairline-strong rounded-lg shadow-elevated z-50 py-1.5 overflow-hidden animate-in fade-in duration-150">
-                <div className="px-3 py-1.5 text-[11px] font-semibold text-ink-subtle uppercase tracking-wider">
-                  Projects ({projects.length})
+              <div className="absolute left-0 mt-1.5 w-72 bg-white border border-hairline-strong rounded-xl shadow-elevated z-50 py-1.5 overflow-hidden animate-in fade-in duration-150">
+                <div className="px-3 py-1.5 text-[11px] font-bold text-ink-subtle uppercase tracking-wider">
+                  Your Projects ({projects.length})
                 </div>
-                <div className="max-h-60 overflow-y-auto">
+                <div className="max-h-60 overflow-y-auto divide-y divide-hairline/60">
                   {projects.map((proj) => (
                     <button
                       key={proj.id}
@@ -67,25 +71,25 @@ export default function Navbar({
                         onSelectProject(proj);
                         setProjectDropdownOpen(false);
                       }}
-                      className={`w-full text-left px-3 py-2 flex items-center justify-between text-xs hover:bg-surface-3 transition ${
-                        proj.id === currentProject?.id ? 'text-brand font-medium bg-surface-3/50' : 'text-ink-muted'
+                      className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between text-xs hover:bg-surface-3 transition ${
+                        proj.id === currentProject?.id ? 'text-brand font-semibold bg-indigo-50/50' : 'text-ink'
                       }`}
                     >
                       <div className="flex items-center space-x-2 truncate">
-                        <span className="font-mono text-[10px] text-ink-subtle">[{proj.key}]</span>
+                        <span className="font-mono text-[10px] text-ink-tertiary">[{proj.key}]</span>
                         <span className="truncate">{proj.name}</span>
                       </div>
-                      {proj.id === currentProject?.id && <CheckCircle2 className="w-3.5 h-3.5 text-brand" />}
+                      {proj.id === currentProject?.id && <CheckCircle2 className="w-4 h-4 text-brand" />}
                     </button>
                   ))}
                 </div>
-                <div className="border-t border-hairline mt-1 pt-1 px-1">
+                <div className="border-t border-hairline mt-1 pt-1 px-1.5">
                   <button
                     onClick={() => {
                       setProjectDropdownOpen(false);
                       onOpenCreateProject();
                     }}
-                    className="w-full flex items-center space-x-2 px-2.5 py-1.5 rounded text-xs text-brand hover:bg-surface-3 transition"
+                    className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-lg text-xs font-medium text-brand hover:bg-indigo-50 transition"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Create new project</span>
@@ -97,10 +101,10 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* Center: Live Presence (Connected Real-Time Peers) */}
-      <div className="hidden md:flex items-center space-x-2 px-3 py-1 rounded-full bg-surface-2/60 border border-hairline">
+      {/* Center: Live Presence */}
+      <div className="hidden md:flex items-center space-x-2 px-3 py-1 rounded-full bg-surface-3 border border-hairline">
         <Radio className="w-3 h-3 text-semantic-success animate-pulse" />
-        <span className="text-[11px] text-ink-subtle font-medium">Live viewers:</span>
+        <span className="text-[11px] text-ink-subtle font-medium">Viewing board:</span>
         <div className="flex items-center -space-x-1.5">
           {presence.length > 0 ? (
             presence.map((peer, i) => (
@@ -109,7 +113,7 @@ export default function Navbar({
                 src={peer.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${peer.name}`}
                 alt={peer.name}
                 title={`${peer.name} is online on this board`}
-                className="w-5 h-5 rounded-full ring-2 ring-surface-1 object-cover"
+                className="w-5 h-5 rounded-full ring-2 ring-white object-cover shadow-sm"
               />
             ))
           ) : (
@@ -123,17 +127,17 @@ export default function Navbar({
         {/* New Task Button */}
         <button
           onClick={onOpenCreateTask}
-          className="flex items-center space-x-1.5 bg-brand hover:bg-brand-hover active:bg-brand-focus text-white px-3 py-1.5 rounded-md text-xs font-medium transition shadow-sm"
+          className="flex items-center space-x-1.5 bg-brand hover:bg-brand-hover active:bg-brand-focus text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition shadow-sm"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>New Task</span>
-          <kbd className="hidden sm:inline-block ml-1 text-[10px] bg-brand-focus/60 px-1 rounded">C</kbd>
+          <kbd className="hidden sm:inline-block ml-1 text-[10px] bg-white/20 text-white px-1.5 py-0.2 rounded font-mono">C</kbd>
         </button>
 
         {/* Project Members Modal Trigger */}
         <button
           onClick={() => setMembersModalOpen(true)}
-          className="p-1.5 text-ink-subtle hover:text-ink hover:bg-surface-2 rounded-md transition"
+          className="p-1.5 text-ink-subtle hover:text-ink hover:bg-surface-3 rounded-lg transition"
           title="Project Members"
         >
           <Users className="w-4 h-4" />
@@ -149,15 +153,15 @@ export default function Navbar({
           <img
             src={user?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name}`}
             alt={user?.name}
-            className="w-6 h-6 rounded-full object-cover ring-1 ring-hairline-strong"
+            className="w-7 h-7 rounded-full object-cover ring-2 ring-hairline"
           />
-          <span className="hidden sm:inline-block text-xs font-medium text-ink max-w-[100px] truncate">
+          <span className="hidden sm:inline-block text-xs font-semibold text-ink max-w-[110px] truncate">
             {user?.name}
           </span>
           <button
             onClick={logout}
             title="Log out"
-            className="p-1.5 text-ink-subtle hover:text-semantic-danger hover:bg-surface-2 rounded-md transition"
+            className="p-1.5 text-ink-subtle hover:text-semantic-danger hover:bg-rose-50 rounded-lg transition"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -166,37 +170,37 @@ export default function Navbar({
 
       {/* Members Modal */}
       {membersModalOpen && (
-        <div className="fixed inset-0 bg-canvas/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-surface-2 border border-hairline-strong rounded-xl w-full max-w-md p-5 shadow-elevated">
+        <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-hairline rounded-2xl w-full max-w-md p-6 shadow-elevated animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-hairline">
-              <h3 className="text-sm font-semibold text-ink">Project Collaborators</h3>
+              <h3 className="text-sm font-bold text-ink">Project Collaborators</h3>
               <button
                 onClick={() => setMembersModalOpen(false)}
-                className="text-xs text-ink-subtle hover:text-ink"
+                className="text-xs text-ink-subtle hover:text-ink font-medium"
               >
-                Done
+                Close
               </button>
             </div>
             
             <div className="mt-4">
               <p className="text-xs text-ink-subtle mb-3">
-                Team members collaborating in <span className="text-ink font-medium">{currentProject?.name}</span>:
+                Team members collaborating in <span className="text-ink font-semibold">{currentProject?.name}</span>:
               </p>
-              <div className="space-y-2 max-h-52 overflow-y-auto mb-4">
+              <div className="space-y-2 max-h-56 overflow-y-auto mb-4">
                 {currentProject?.members?.map((m) => (
-                  <div key={m.id} className="flex items-center justify-between p-2 rounded-lg bg-surface-1 border border-hairline">
-                    <div className="flex items-center space-x-2.5">
+                  <div key={m.id} className="flex items-center justify-between p-2.5 rounded-xl bg-surface-3/60 border border-hairline">
+                    <div className="flex items-center space-x-3">
                       <img
                         src={m.user.avatarUrl}
                         alt={m.user.name}
-                        className="w-7 h-7 rounded-full object-cover"
+                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white"
                       />
                       <div>
-                        <div className="text-xs font-medium text-ink">{m.user.name}</div>
-                        <div className="text-[10px] text-ink-subtle">{m.user.email}</div>
+                        <div className="text-xs font-semibold text-ink">{m.user.name}</div>
+                        <div className="text-[11px] text-ink-subtle">{m.user.email}</div>
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-3 text-ink-muted border border-hairline">
+                    <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-white text-ink-muted border border-hairline shadow-xs">
                       {m.role}
                     </span>
                   </div>
@@ -204,11 +208,11 @@ export default function Navbar({
               </div>
 
               <div className="pt-3 border-t border-hairline">
-                <div className="text-xs font-medium text-ink mb-2">Invite Available Team Member</div>
+                <div className="text-xs font-semibold text-ink mb-2">Invite Available Team Member</div>
                 <div className="flex items-center space-x-2">
                   <select
                     id="inviteUserSelect"
-                    className="flex-1 bg-surface-1 border border-hairline rounded-md text-xs text-ink px-2.5 py-1.5 focus:border-brand outline-none"
+                    className="flex-1 bg-surface-3 border border-hairline rounded-lg text-xs text-ink px-3 py-2 focus:border-brand outline-none"
                   >
                     <option value="">Select a user...</option>
                     {allUsers
@@ -224,7 +228,7 @@ export default function Navbar({
                         onAddMember(select.value);
                       }
                     }}
-                    className="bg-brand hover:bg-brand-hover text-white px-3 py-1.5 rounded-md text-xs font-medium transition"
+                    className="bg-brand hover:bg-brand-hover text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition shadow-sm"
                   >
                     Add
                   </button>

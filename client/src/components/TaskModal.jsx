@@ -6,14 +6,12 @@ import {
   Send, 
   Calendar, 
   User, 
-  AlertCircle,
-  Tag,
-  CheckCircle
+  AlertCircle
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
-import { format, formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow } from 'date-fns';
 
 export default function TaskModal({ 
   taskId, 
@@ -31,7 +29,6 @@ export default function TaskModal({
   const [newComment, setNewComment] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
 
-  // Fetch full task data
   const fetchTaskDetails = async () => {
     try {
       const res = await api.get(`/tasks/${taskId}`);
@@ -49,7 +46,6 @@ export default function TaskModal({
     }
   }, [taskId]);
 
-  // Join task room for real-time comment synchronization
   useEffect(() => {
     if (!socket || !taskId) return;
 
@@ -59,7 +55,6 @@ export default function TaskModal({
       if (data.taskId === taskId) {
         setTask(prev => {
           if (!prev) return prev;
-          // Avoid duplicate comments
           if (prev.comments.some(c => c.id === data.comment.id)) return prev;
           return {
             ...prev,
@@ -110,7 +105,6 @@ export default function TaskModal({
         taskId,
         content: newComment.trim()
       });
-      // Local optimistic update
       setTask(prev => ({
         ...prev,
         comments: [...prev.comments, res.data.comment]
@@ -136,7 +130,7 @@ export default function TaskModal({
 
   if (!task && loading) {
     return (
-      <div className="fixed inset-0 bg-canvas/80 backdrop-blur-sm z-50 flex items-center justify-center">
+      <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-sm z-50 flex items-center justify-center">
         <div className="w-8 h-8 rounded-full border-2 border-brand border-t-transparent animate-spin" />
       </div>
     );
@@ -145,23 +139,21 @@ export default function TaskModal({
   if (!task) return null;
 
   return (
-    <div className="fixed inset-0 bg-canvas/80 backdrop-blur-sm z-50 flex justify-end">
-      {/* Backdrop click to close */}
+    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex justify-end">
       <div className="flex-1" onClick={onClose} />
 
-      {/* Slide-over Panel */}
-      <div className="w-full max-w-2xl bg-surface-1 border-l border-hairline-strong h-full shadow-elevated flex flex-col animate-in slide-in-from-right duration-200">
+      <div className="w-full max-w-2xl bg-white border-l border-hairline h-full shadow-elevated flex flex-col animate-in slide-in-from-right duration-200">
         {/* Header */}
-        <div className="p-4 border-b border-hairline flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <span className="font-mono text-xs text-brand font-medium">
+        <div className="p-4 border-b border-hairline flex items-center justify-between bg-surface-3/40">
+          <div className="flex items-center space-x-2.5">
+            <span className="font-mono text-xs font-bold text-brand bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
               {projectKey}-{task.taskNumber}
             </span>
             <span className="text-xs text-ink-subtle">in</span>
             <select
               value={task.columnId}
               onChange={(e) => handleUpdate('columnId', e.target.value)}
-              className="bg-surface-2 border border-hairline rounded px-2 py-1 text-xs text-ink focus:border-brand outline-none"
+              className="bg-white border border-hairline rounded-lg px-2.5 py-1 text-xs font-medium text-ink focus:border-brand outline-none shadow-xs"
             >
               {columns.map(col => (
                 <option key={col.id} value={col.id}>{col.name}</option>
@@ -169,17 +161,17 @@ export default function TaskModal({
             </select>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-1.5">
             <button
               onClick={handleDelete}
-              className="p-1.5 text-ink-subtle hover:text-semantic-danger hover:bg-surface-2 rounded transition"
+              className="p-1.5 text-ink-subtle hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
               title="Delete task"
             >
               <Trash2 className="w-4 h-4" />
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 text-ink-subtle hover:text-ink hover:bg-surface-2 rounded transition"
+              className="p-1.5 text-ink-subtle hover:text-ink hover:bg-surface-3 rounded-lg transition"
             >
               <X className="w-4 h-4" />
             </button>
@@ -194,21 +186,21 @@ export default function TaskModal({
             value={task.title}
             onChange={(e) => setTask({ ...task, title: e.target.value })}
             onBlur={(e) => handleUpdate('title', e.target.value)}
-            className="w-full bg-transparent text-lg font-semibold text-ink border-b border-transparent hover:border-hairline focus:border-brand outline-none pb-1 transition"
+            className="w-full bg-transparent text-xl font-bold text-ink border-b border-transparent hover:border-hairline focus:border-brand outline-none pb-1 transition"
           />
 
           {/* Properties Grid */}
-          <div className="grid grid-cols-2 gap-4 bg-surface-2/60 border border-hairline p-3.5 rounded-lg text-xs">
+          <div className="grid grid-cols-2 gap-4 bg-surface-3/60 border border-hairline p-4 rounded-xl text-xs">
             {/* Priority */}
             <div className="flex items-center justify-between">
-              <span className="text-ink-subtle flex items-center space-x-1.5">
-                <AlertCircle className="w-3.5 h-3.5" />
+              <span className="text-ink-subtle font-medium flex items-center space-x-1.5">
+                <AlertCircle className="w-3.5 h-3.5 text-ink-tertiary" />
                 <span>Priority</span>
               </span>
               <select
                 value={task.priority}
                 onChange={(e) => handleUpdate('priority', e.target.value)}
-                className="bg-surface-1 border border-hairline rounded px-2 py-1 text-ink focus:border-brand outline-none"
+                className="bg-white border border-hairline rounded-lg px-2.5 py-1 text-ink font-semibold focus:border-brand outline-none shadow-xs"
               >
                 <option value="URGENT">Urgent</option>
                 <option value="HIGH">High</option>
@@ -219,36 +211,36 @@ export default function TaskModal({
 
             {/* Due Date */}
             <div className="flex items-center justify-between">
-              <span className="text-ink-subtle flex items-center space-x-1.5">
-                <Calendar className="w-3.5 h-3.5" />
+              <span className="text-ink-subtle font-medium flex items-center space-x-1.5">
+                <Calendar className="w-3.5 h-3.5 text-ink-tertiary" />
                 <span>Due Date</span>
               </span>
               <input
                 type="date"
                 value={task.dueDate ? task.dueDate.split('T')[0] : ''}
                 onChange={(e) => handleUpdate('dueDate', e.target.value)}
-                className="bg-surface-1 border border-hairline rounded px-2 py-1 text-ink focus:border-brand outline-none"
+                className="bg-white border border-hairline rounded-lg px-2.5 py-1 text-ink focus:border-brand outline-none shadow-xs"
               />
             </div>
           </div>
 
           {/* Assignees Selector */}
           <div>
-            <label className="block text-xs font-medium text-ink-subtle mb-2 flex items-center space-x-1.5">
+            <label className="block text-xs font-semibold text-ink-subtle mb-2.5 flex items-center space-x-1.5">
               <User className="w-3.5 h-3.5" />
               <span>Assignees</span>
             </label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {allUsers.map((u) => {
                 const isAssigned = task.assignees?.some(a => a.userId === u.id);
                 return (
                   <button
                     key={u.id}
                     onClick={() => handleToggleAssignee(u.id)}
-                    className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs border transition ${
+                    className={`flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs border transition ${
                       isAssigned 
-                        ? 'border-brand bg-brand/10 text-white font-medium' 
-                        : 'border-hairline bg-surface-2 text-ink-subtle hover:border-hairline-strong'
+                        ? 'border-brand bg-indigo-50 text-brand font-semibold shadow-xs' 
+                        : 'border-hairline bg-white text-ink-subtle hover:border-hairline-strong'
                     }`}
                   >
                     <img
@@ -265,41 +257,41 @@ export default function TaskModal({
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-medium text-ink-subtle mb-2">Description</label>
+            <label className="block text-xs font-semibold text-ink-subtle mb-2">Description</label>
             <textarea
               rows={4}
               value={task.description || ''}
               onChange={(e) => setTask({ ...task, description: e.target.value })}
               onBlur={(e) => handleUpdate('description', e.target.value)}
-              placeholder="Add more details, acceptance criteria, or context..."
-              className="w-full bg-surface-2 border border-hairline rounded-lg p-3 text-xs text-ink placeholder:text-ink-tertiary focus:border-brand outline-none transition"
+              placeholder="Add more details, requirements, or acceptance criteria..."
+              className="w-full bg-surface-3/40 border border-hairline rounded-xl p-3.5 text-xs text-ink placeholder:text-ink-tertiary focus:border-brand focus:bg-white outline-none transition"
             />
           </div>
 
           {/* Comments & Activity Stream */}
           <div className="pt-4 border-t border-hairline">
-            <h4 className="text-xs font-semibold text-ink flex items-center space-x-2 mb-4">
+            <h4 className="text-xs font-bold text-ink flex items-center space-x-2 mb-4">
               <MessageSquare className="w-4 h-4 text-brand" />
-              <span>Activity & Comments ({task.comments?.length || 0})</span>
+              <span>Discussion ({task.comments?.length || 0})</span>
             </h4>
 
             {/* Comment List */}
             <div className="space-y-3 mb-4">
               {task.comments?.length === 0 ? (
-                <div className="text-xs text-ink-tertiary py-3 text-center">
+                <div className="text-xs text-ink-tertiary py-4 text-center border border-dashed border-hairline rounded-xl">
                   No comments yet. Start the conversation below.
                 </div>
               ) : (
                 task.comments?.map((c) => (
-                  <div key={c.id} className="flex space-x-3 text-xs bg-surface-2/40 border border-hairline p-3 rounded-lg">
+                  <div key={c.id} className="flex space-x-3 text-xs bg-surface-3/50 border border-hairline p-3.5 rounded-xl">
                     <img
                       src={c.author.avatarUrl}
                       alt={c.author.name}
-                      className="w-6 h-6 rounded-full object-cover flex-shrink-0 mt-0.5"
+                      className="w-7 h-7 rounded-full object-cover flex-shrink-0 mt-0.5 ring-1 ring-white"
                     />
                     <div className="flex-1">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-semibold text-ink">{c.author.name}</span>
+                        <span className="font-bold text-ink">{c.author.name}</span>
                         <span className="text-[10px] text-ink-subtle">
                           {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true })}
                         </span>
@@ -317,13 +309,13 @@ export default function TaskModal({
                 type="text"
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Leave a comment..."
-                className="flex-1 bg-surface-2 border border-hairline rounded-lg px-3 py-2 text-xs text-ink placeholder:text-ink-tertiary focus:border-brand outline-none"
+                placeholder="Write a comment..."
+                className="flex-1 bg-surface-3/50 border border-hairline rounded-xl px-3.5 py-2.5 text-xs text-ink placeholder:text-ink-tertiary focus:border-brand focus:bg-white outline-none"
               />
               <button
                 type="submit"
                 disabled={submittingComment || !newComment.trim()}
-                className="bg-brand hover:bg-brand-hover disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs font-medium flex items-center space-x-1.5 transition"
+                className="bg-brand hover:bg-brand-hover disabled:opacity-50 text-white px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Post</span>

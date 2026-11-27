@@ -8,35 +8,42 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: "#010102",
+        canvas: "#f8fafc",         // Luminous crisp slate paper
         surface: {
-          1: "#0f1011",
-          2: "#141516",
-          3: "#18191a",
-          4: "#1f2022"
+          DEFAULT: "#ffffff",
+          1: "#ffffff",             // Pure crisp white cards
+          2: "#f8fafc",             // Elevated soft hover surface
+          3: "#f1f5f9",             // Structured column wells / toolbars
+          4: "#e2e8f0"              // Active borders / muted badges
         },
         hairline: {
-          DEFAULT: "#23252a",
-          strong: "#34343a",
-          tertiary: "#3e3e44"
+          subtle: "#f1f5f9",
+          DEFAULT: "#e2e8f0",      // Primary crisp structural border
+          strong: "#cbd5e1",       // Hover / active borders
+          focus: "#4f46e5"         // Accent outline
         },
         brand: {
-          DEFAULT: "#5e6ad2",
-          hover: "#828fff",
-          focus: "#5e69d1",
-          muted: "#3f4682"
+          DEFAULT: "#4f46e5",      // Electric Iris / Royal Indigo
+          hover: "#4338ca",
+          focus: "#3730a3",
+          light: "#eef2ff",
+          muted: "#6366f1"
         },
         ink: {
-          DEFAULT: "#f7f8f8",
-          muted: "#d0d6e0",
-          subtle: "#8a8f98",
-          tertiary: "#62666d"
+          DEFAULT: "#0f172a",      // High contrast deep slate ink
+          muted: "#334155",        // Body text
+          subtle: "#64748b",       // Metadata & subtitles
+          tertiary: "#94a3b8"      // Inactive & placeholders
         },
         semantic: {
-          success: "#27a644",
-          warning: "#f59f00",
-          danger: "#f03e3e",
-          info: "#339af0"
+          success: "#0d9488",      // Teal/Emerald for done & positive states
+          successLight: "#f0fdfa",
+          warning: "#d97706",      // Warm Amber for medium/in-review
+          warningLight: "#fffbeb",
+          danger: "#e11d48",       // Crisp Crimson for urgent items
+          dangerLight: "#fff1f2",
+          info: "#0284c7",         // Cyan/Sky
+          infoLight: "#f0f9ff"
         }
       },
       fontFamily: {
@@ -44,9 +51,15 @@ export default {
         mono: ['JetBrains Mono', 'Menlo', 'Monaco', 'Courier New', 'monospace']
       },
       boxShadow: {
-        card: "0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.24)",
-        elevated: "0 8px 30px rgba(0,0,0,0.6)",
-        glow: "0 0 20px rgba(94, 106, 210, 0.15)"
+        subtle: "0 1px 2px 0 rgba(15, 23, 42, 0.05)",
+        card: "0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.06)",
+        cardHover: "0 8px 20px -4px rgba(15, 23, 42, 0.1), 0 4px 6px -2px rgba(15, 23, 42, 0.05)",
+        elevated: "0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.06)",
+        glow: "0 0 16px rgba(79, 70, 229, 0.2)"
+      },
+      transitionTimingFunction: {
+        smooth: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        sharp: 'cubic-bezier(0.4, 0, 0.2, 1)',
       }
     },
   },

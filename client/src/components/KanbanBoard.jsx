@@ -1,41 +1,41 @@
 import React from 'react';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
-import { Plus, MoreHorizontal } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import TaskCard from './TaskCard';
 
 export default function KanbanBoard({ 
   columns, 
   projectKey, 
   onDragEnd, 
-  onTaskClick,
-  onOpenCreateTask,
-  onAddColumn
+  onTaskClick, 
+  onOpenCreateTask, 
+  onAddColumn 
 }) {
   return (
     <DragDropContext onDragEnd={onDragEnd}>
-      <div className="flex-1 overflow-x-auto p-6 flex space-x-4 items-start min-h-[calc(100vh-3.5rem)]">
+      <div className="flex-1 overflow-x-auto p-6 flex space-x-5 items-stretch min-h-[calc(100vh-8.5rem)]">
         {columns.map((column) => (
           <div
             key={column.id}
-            className="w-72 flex-shrink-0 bg-surface-1/60 border border-hairline rounded-xl flex flex-col max-h-[calc(100vh-6.5rem)] shadow-sm"
+            className="w-80 flex-shrink-0 bg-surface-3/80 border border-hairline rounded-2xl flex flex-col h-[calc(100vh-10.5rem)] shadow-subtle transition-all"
           >
             {/* Column Header */}
-            <div className="p-3 border-b border-hairline flex items-center justify-between select-none">
+            <div className="p-3.5 border-b border-hairline flex items-center justify-between select-none bg-white/70 rounded-t-2xl">
               <div className="flex items-center space-x-2">
-                <span className="w-2 h-2 rounded-full bg-brand" />
-                <h3 className="text-xs font-semibold text-ink uppercase tracking-wider">
+                <span className="w-2.5 h-2.5 rounded-full bg-brand" />
+                <h3 className="text-xs font-bold text-ink uppercase tracking-wider">
                   {column.name}
                 </h3>
-                <span className="text-[11px] font-mono text-ink-subtle bg-surface-2 px-1.5 py-0.5 rounded-full border border-hairline">
+                <span className="text-[11px] font-mono font-medium text-ink-subtle bg-slate-200/80 px-2 py-0.5 rounded-full">
                   {column.tasks?.length || 0}
                 </span>
               </div>
               <button
                 onClick={() => onOpenCreateTask(column.id)}
-                className="p-1 text-ink-subtle hover:text-ink hover:bg-surface-2 rounded transition"
+                className="p-1 text-ink-subtle hover:text-brand hover:bg-slate-100 rounded-md transition"
                 title="Add task to column"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4" />
               </button>
             </div>
 
@@ -45,8 +45,8 @@ export default function KanbanBoard({
                 <div
                   ref={provided.innerRef}
                   {...provided.droppableProps}
-                  className={`flex-1 p-2.5 overflow-y-auto space-y-2.5 transition-colors min-h-[120px] ${
-                    snapshot.isDraggingOver ? 'bg-surface-2/40' : ''
+                  className={`flex-1 p-3 overflow-y-auto space-y-3 transition-colors ${
+                    snapshot.isDraggingOver ? 'bg-indigo-50/40' : ''
                   }`}
                 >
                   {column.tasks?.map((task, index) => (
@@ -61,21 +61,27 @@ export default function KanbanBoard({
                   {provided.placeholder}
 
                   {column.tasks?.length === 0 && !snapshot.isDraggingOver && (
-                    <div className="h-20 border border-dashed border-hairline rounded-lg flex items-center justify-center text-[11px] text-ink-tertiary select-none">
-                      No tasks
+                    <div className="h-32 border-2 border-dashed border-hairline rounded-xl flex flex-col items-center justify-center text-xs text-ink-tertiary select-none p-4 text-center">
+                      <span>No tasks yet</span>
+                      <button
+                        onClick={() => onOpenCreateTask(column.id)}
+                        className="mt-2 text-[11px] text-brand hover:underline font-medium"
+                      >
+                        + Create one
+                      </button>
                     </div>
                   )}
                 </div>
               )}
             </Droppable>
 
-            {/* Quick Add Footer */}
-            <div className="p-2 border-t border-hairline">
+            {/* Column Footer */}
+            <div className="p-2.5 border-t border-hairline bg-white/50 rounded-b-2xl">
               <button
                 onClick={() => onOpenCreateTask(column.id)}
-                className="w-full py-1.5 px-2 rounded-md hover:bg-surface-2 text-ink-subtle hover:text-ink flex items-center justify-center space-x-1.5 text-xs transition"
+                className="w-full py-2 px-3 rounded-xl hover:bg-white text-ink-subtle hover:text-brand flex items-center justify-center space-x-1.5 text-xs font-medium border border-transparent hover:border-hairline transition shadow-sm"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="w-3.5 h-3.5" />
                 <span>Add Task</span>
               </button>
             </div>
@@ -83,10 +89,10 @@ export default function KanbanBoard({
         ))}
 
         {/* Add Column Button */}
-        <div className="w-72 flex-shrink-0">
+        <div className="w-80 flex-shrink-0 h-[calc(100vh-10.5rem)]">
           <button
             onClick={onAddColumn}
-            className="w-full py-3 px-4 border border-dashed border-hairline hover:border-hairline-strong rounded-xl text-ink-subtle hover:text-ink hover:bg-surface-1/40 flex items-center justify-center space-x-2 text-xs font-medium transition"
+            className="w-full h-32 border-2 border-dashed border-hairline hover:border-brand/40 rounded-2xl text-ink-subtle hover:text-brand hover:bg-white/60 flex items-center justify-center space-x-2 text-xs font-semibold transition shadow-subtle"
           >
             <Plus className="w-4 h-4" />
             <span>Add Column</span>
