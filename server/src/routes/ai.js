@@ -129,10 +129,35 @@ router.post('/chat', authenticateToken, async (req, res) => {
         where: { id: projectId },
         include: {
           columns: {
-            include: { tasks: true }
+            orderBy: { order: 'asc' },
+            include: {
+              tasks: {
+                orderBy: { order: 'asc' },
+                include: {
+                  assignees: {
+                    include: {
+                      user: {
+                        select: { id: true, name: true, email: true, avatarUrl: true }
+                      }
+                    }
+                  },
+                  comments: {
+                    include: {
+                      author: {
+                        select: { id: true, name: true }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           members: {
-            include: { user: true }
+            include: {
+              user: {
+                select: { id: true, name: true, email: true, avatarUrl: true }
+              }
+            }
           }
         }
       });
@@ -156,6 +181,85 @@ router.post('/chat', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('AI chat error:', error);
     res.status(500).json({ error: 'Failed to process AI chat' });
+  }
+});
+
+// 6. AI Smart Assign (Suggest optimal assignee based on workload & expertise)
+router.post('/smart-assign', authenticateToken, async (req, res) => {
+  try {
+    const { taskId, title, description, projectId } = req.body;
+    
+    // Fetch all users
+    const allUsers = await prisma.user.findMany({
+      select: { id: true, name: true, email: true, avatarUrl: true }
+    });
+
+    let project = null;
+    if (projectId) {
+      project = await prisma.project.findUnique({
+        where: { id: projectId },
+        include: {
+          columns: {
+            include: {
+              tasks: {
+                include: {
+                  assignees: { include: { user: true } }
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    const { smartAssignTask } = require('../services/ai');
+    const recommendation = await smartAssignTask(
+      { title, description },
+      allUsers,
+      project?.columns || []
+    );
+
+    res.json({ recommendation });
+  } catch (error) {
+    console.error('AI smart-assign error:', error);
+    res.status(500).json({ error: 'Failed to generate smart assignment' });
+  }
+});
+
+// 7. AI Workload Distribution Analysis
+router.post('/workload-analysis', authenticateToken, async (req, res) => {
+  try {
+    const { projectId } = req.body;
+    if (!projectId) return res.status(400).json({ error: 'Project ID required' });
+
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      include: {
+        columns: {
+          include: {
+            tasks: {
+              include: {
+                assignees: { include: { user: true } }
+              }
+            }
+          }
+        },
+        members: { include: { user: true } }
+      }
+    });
+
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+
+    const allUsers = await prisma.user.findMany({
+      select: { id: true, name: true, email: true }
+    });
+
+    const { analyzeWorkloadDistribution } = require('../services/ai');
+    const analysis = await analyzeWorkloadDistribution(project, project.columns, allUsers);
+    res.json({ analysis });
+  } catch (error) {
+    console.error('AI workload analysis error:', error);
+    res.status(500).json({ error: 'Failed to analyze workload distribution' });
   }
 });
 

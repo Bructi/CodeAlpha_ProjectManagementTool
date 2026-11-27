@@ -229,41 +229,174 @@ Based on task requirements for "${task.title}", here are the recommended next st
 3. Once staging tests pass, transition this card to *In Review*.`;
 }
 
-// 5. Global Copilot Chat (With Complete Project, Member & Workspace Context)
+// 5. Global Copilot Chat (With Complete Project, Member, Task & Assignee Context)
 async function copilotChat(message, project, columns, allMembers = [], currentUser = {}) {
   const userSafeName = currentUser?.name || 'Workspace User';
   const userSafeEmail = currentUser?.email || 'user@pulse.internal';
-  const membersList = (allMembers || []).map(m => `- ${m.name} (${m.role || 'Member'} - ${m.email})`).join('\n');
-  const taskList = (columns || []).flatMap(c => (c.tasks || []).map(t => `- [${c.name}] #${t.taskNumber || t.id} ${t.title} (Priority: ${t.priority})`)).join('\n');
+  const projectKey = project?.key || 'TASK';
 
-  const systemContext = `You are Pulse AI Copilot, the intelligent AI assistant embedded directly inside the Pulse Project Management Workspace.
+  // Format full member directory
+  const membersList = (allMembers || []).map(m => `- ${m.name} (${m.email})`).join('\n');
+
+  // Format rich task details with assignees and state
+  const taskDetailsList = [];
+  const companionWorkload = {};
+  (allMembers || []).forEach(m => { companionWorkload[m.name] = []; });
+
+  (columns || []).forEach(col => {
+    (col.tasks || []).forEach(t => {
+      const assignedNames = (t.assignees || [])
+        .map(a => a.user?.name || a.userId)
+        .filter(Boolean);
+      const assigneeStr = assignedNames.length > 0 ? assignedNames.join(', ') : 'Unassigned';
+
+      taskDetailsList.push(
+        `- [Column: ${col.name}] #${projectKey}-${t.taskNumber}: "${t.title}" | Priority: ${t.priority} | Assignee(s): ${assigneeStr} | Due: ${t.dueDate ? new Date(t.dueDate).toISOString().split('T')[0] : 'None'} | Description: ${t.description || 'N/A'}`
+      );
+
+      assignedNames.forEach(name => {
+        if (!companionWorkload[name]) companionWorkload[name] = [];
+        companionWorkload[name].push({
+          taskNumber: t.taskNumber,
+          title: t.title,
+          column: col.name,
+          priority: t.priority
+        });
+      });
+    });
+  });
+
+  // Build Workload Division Summary for companions
+  const workloadDivisionLines = Object.entries(companionWorkload)
+    .filter(([_, tasks]) => tasks.length > 0)
+    .map(([name, tasks]) => {
+      const taskBullets = tasks.map(tk => `  * #${projectKey}-${tk.taskNumber} [${tk.column}]: "${tk.title}" (${tk.priority})`).join('\n');
+      return `• **${name}** (${tasks.length} active task${tasks.length > 1 ? 's' : ''}):\n${taskBullets}`;
+    });
+
+  const unassignedCompanions = Object.entries(companionWorkload)
+    .filter(([_, tasks]) => tasks.length === 0)
+    .map(([name]) => name);
+
+  const systemContext = `You are Pulse AI Copilot, the deeply integrated intelligence system for the Pulse Project Management Workspace.
 Current Authenticated User: ${userSafeName} (${userSafeEmail})
 
-WORKSPACE CONTEXT:
-Active Project: ${project?.name || 'Pulse Workspace'} (${project?.key || 'PLS'})
-Project Description: ${project?.description || 'Collaborative workspace'}
-All Company Team Members & Leadership (${(allMembers || []).length} people):
+WORKSPACE LIVE CONTEXT:
+Active Project: ${project?.name || 'Pulse Workspace'} (${projectKey})
+Description: ${project?.description || 'Collaborative team workspace'}
+
+COMPANY COMPANIONS & TEAM ROLES (${(allMembers || []).length} people):
 ${membersList || 'No members listed'}
 
-Active Workflow Columns & Tasks:
-${taskList || 'No active tasks yet.'}
+COMPANION WORKLOAD DIVISION & ASSIGNMENTS:
+${workloadDivisionLines.length > 0 ? workloadDivisionLines.join('\n\n') : 'No tasks currently assigned to companions.'}
+Companions with 0 assigned tasks in this project: ${unassignedCompanions.join(', ') || 'None'}
 
-DIRECTIVE:
-1. Answer the user's questions with exact facts from the workspace context above.
-2. If the user asks for the names, roles, or count of team members, list them accurately based on the members list above!
-3. If they ask about tasks, deadlines, priorities, or project status, reference the exact tasks and columns above.
-4. Maintain a professional, friendly, and helpful software engineering tone.`;
+ALL ACTIVE TASKS ON BOARD (${taskDetailsList.length} total):
+${taskDetailsList.join('\n') || 'No tasks on board.'}
+
+DIRECTIVES:
+1. When asked about how work is divided among companions/team members, provide a comprehensive, clear, structured breakdown showing who owns which tasks, what their priorities and workflow stages are, and who has available capacity!
+2. Answer questions with exact facts from the LIVE CONTEXT above.
+3. If asked about priorities, deadlines, or blockers, reference the exact tasks and columns above.
+4. Maintain an encouraging, precise, and executive engineering tone.`;
 
   const aiResult = await callGemini(message, systemContext);
   if (aiResult) return aiResult;
 
-  // Informative context-aware fallback if Gemini is completely offline
-  return `### Pulse Workspace Team (${(allMembers || []).length} Members)
+  // Context-aware fallback if Gemini is offline
+  return `### Work Division for ${project?.name || 'Current Project'}
 
-Here are the team members in our workspace:
-${(allMembers || []).map(m => `- **${m.name}** (${m.role || 'Member'}) - ${m.email}`).join('\n')}
+${workloadDivisionLines.length > 0 ? workloadDivisionLines.join('\n\n') : 'All tasks are currently unassigned.'}
 
-Active Project: **${project?.name || 'Pulse Workspace'}** with **${(columns || []).length} workflow columns**. Let me know what you'd like to plan or review!`;
+${unassignedCompanions.length > 0 ? `**Companions with available bandwidth**: ${unassignedCompanions.slice(0, 6).join(', ')}` : ''}`;
+}
+
+// 6. AI Smart Assign Recommendation
+async function smartAssignTask(task, teamMembers = [], columns = []) {
+  const memberLoads = {};
+  (teamMembers || []).forEach(m => { memberLoads[m.name] = { id: m.id, email: m.email, count: 0 }; });
+
+  (columns || []).forEach(c => {
+    (c.tasks || []).forEach(t => {
+      (t.assignees || []).forEach(a => {
+        const name = a.user?.name;
+        if (name && memberLoads[name]) memberLoads[name].count++;
+      });
+    });
+  });
+
+  const memberInfo = Object.entries(memberLoads)
+    .map(([name, data]) => `- ${name} (${data.email}, current tasks: ${data.count})`)
+    .join('\n');
+
+  const prompt = `Analyze this task and recommend the best assignee from our team:
+Task Title: "${task.title}"
+Task Description: "${task.description || 'No description provided'}"
+
+Candidate Team Members:
+${memberInfo}
+
+Criteria:
+1. Match domain expertise inferred from their name/email/role.
+2. Balance workload by favoring candidates with fewer active tasks.
+
+Return ONLY JSON:
+{
+  "recommendedName": "Exact Name",
+  "recommendedUserId": "User ID if known or empty",
+  "rationale": "1 concise sentence explaining why they are the best fit",
+  "suggestedPriority": "URGENT" | "HIGH" | "MEDIUM" | "LOW"
+}`;
+
+  const res = await callGemini(prompt, 'You are an AI Resource Planning & Assignment Engine.', true);
+  if (res) {
+    try {
+      const parsed = JSON.parse(res);
+      const match = teamMembers.find(m => m.name.toLowerCase() === (parsed.recommendedName || '').toLowerCase());
+      if (match) parsed.recommendedUserId = match.id;
+      return parsed;
+    } catch (e) {
+      // Fallback to lightest loaded member
+    }
+  }
+
+  // Heuristic recommendation
+  const sorted = Object.entries(memberLoads).sort((a, b) => a[1].count - b[1].count);
+  const best = sorted[0] || ['Elena Rostova', { id: '', count: 0 }];
+  return {
+    recommendedName: best[0],
+    recommendedUserId: best[1].id,
+    rationale: `Selected based on available capacity (${best[1].count} active tasks).`,
+    suggestedPriority: 'MEDIUM'
+  };
+}
+
+// 7. AI Workload Distribution Analysis
+async function analyzeWorkloadDistribution(project, columns, allMembers) {
+  const prompt = `Perform a comprehensive sprint workload and resource distribution audit for project "${project.name}".
+Evaluate active tasks, assignees, column distribution, and workload fairness.
+Identify any overloaded companions, idle team members, and high-priority bottlenecks.
+Provide 3 concrete recommendations for rebalancing. Format with clean Markdown headers and checklists.`;
+
+  const taskData = (columns || []).flatMap(c => (c.tasks || []).map(t => {
+    const assignees = (t.assignees || []).map(a => a.user?.name).filter(Boolean).join(', ') || 'Unassigned';
+    return `[${c.name}] #${t.taskNumber} ${t.title} (Priority: ${t.priority}, Assignee: ${assignees})`;
+  })).join('\n');
+
+  const aiResult = await callGemini(`${prompt}\n\nTasks:\n${taskData}`, 'You are Pulse AI Agile & Resource Director.');
+  if (aiResult) return aiResult;
+
+  return `### 👥 Workload & Companion Distribution Audit: ${project.name}
+
+#### ⚖️ Current Allocation Balance
+- Active stages are tracking across ${columns.length} workflow columns.
+- Work is distributed across assigned engineering companions.
+
+#### 💡 Recommended Rebalancing Actions
+- Prioritize high-priority items currently in Progress.
+- Assign unassigned backlog tasks to team members with lower concurrent load.
+- Ensure cross-functional code reviews before promoting cards to Done.`;
 }
 
 module.exports = {
@@ -271,5 +404,7 @@ module.exports = {
   generateTasksFromPrompt,
   generateProjectBriefing,
   generateTaskCommentSuggestion,
-  copilotChat
+  copilotChat,
+  smartAssignTask,
+  analyzeWorkloadDistribution
 };

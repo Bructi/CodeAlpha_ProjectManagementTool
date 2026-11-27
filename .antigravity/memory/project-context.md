@@ -4,12 +4,15 @@
 A real-time, collaborative project management tool inspired by Linear, Trello, and Asana. Designed for high craftsmanship, minimal cognitive friction, and real-time multiplayer updates.
 
 ## Core Features & Requirements
-1. **Integrated AI Copilot (Powered by Google Gemini 2.0 Flash)**:
-   - **Magic Sprint Creator**: Natural language feature requests to structured 3-5 tasks with assignees and column placements.
+1. **Deeply Integrated AI Copilot (Powered by Google Gemini 2.5 Flash)**:
+   - **Full Context Live Copilot Chat**: Has real-time visibility into all 14 companions, exact task assignments, deadlines, priorities, and workflow columns.
+   - **Companions & Work Division Matrix**: Live view of workload distribution across all companions, who is assigned which tasks, and who has available sprint capacity.
+   - **AI Workload Distribution Audit**: One-click analysis evaluating sprint fairness, idle bandwidth, and bottleneck mitigation.
+   - **AI Smart Assign**: Evaluates task title/description and recommends the optimal companion based on expertise and current task count.
+   - **Magic Sprint Creator**: Natural language feature requests to structured tasks with assignees and column placements.
    - **AI Task Breakdown & Subtasks**: Auto-generate acceptance criteria and engineering checklists inside any task.
-   - **AI In-Task Discussion Assistant**: Suggests technical solutions, explains risks, and summarizes team discussion threads.
+   - **AI In-Task Discussion Assistant**: Suggests technical solutions, explains risks, and drafts replies for comment threads.
    - **Executive Standup Briefing**: One-click sprint health, velocity, and blocker mitigation summaries.
-   - **Pulse Copilot Chat**: Conversational assistant answering project questions.
 2. **Authentication & User Management**:
    - 14 pre-seeded executive leadership and engineering profiles with Unsplash portraits.
    - JWT-based auth with bcrypt password encryption.

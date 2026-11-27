@@ -33,6 +33,38 @@ export default function TaskModal({
   const [submittingComment, setSubmittingComment] = useState(false);
   const [generatingAiBreakdown, setGeneratingAiBreakdown] = useState(false);
   const [askingAiAssistant, setAskingAiAssistant] = useState(false);
+  const [smartAssigning, setSmartAssigning] = useState(false);
+  const [smartAssignRationale, setSmartAssignRationale] = useState(null);
+
+  const handleSmartAssign = async () => {
+    if (smartAssigning) return;
+    setSmartAssigning(true);
+    setSmartAssignRationale(null);
+    try {
+      const res = await api.post('/ai/smart-assign', {
+        taskId: task.id,
+        title: task.title,
+        description: task.description,
+        projectId: task.projectId
+      });
+      const rec = res.data.recommendation;
+      if (rec && rec.recommendedUserId) {
+        setSmartAssignRationale(rec);
+        const currentAssigneeIds = (task.assignees || []).map(a => a.userId);
+        if (!currentAssigneeIds.includes(rec.recommendedUserId)) {
+          await handleToggleAssignee(rec.recommendedUserId);
+        }
+        if (rec.suggestedPriority && rec.suggestedPriority !== task.priority) {
+          handleUpdate('priority', rec.suggestedPriority);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Failed to get AI assignment recommendation.');
+    } finally {
+      setSmartAssigning(false);
+    }
+  };
 
   const fetchTaskDetails = async () => {
     try {
@@ -297,10 +329,33 @@ export default function TaskModal({
 
           {/* Assignees Selector */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2.5 flex items-center space-x-1.5">
-              <User className="w-3.5 h-3.5" />
-              <span>Assignees ({task.assignees?.length || 0})</span>
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-slate-700 flex items-center space-x-1.5">
+                <User className="w-3.5 h-3.5" />
+                <span>Assignees ({task.assignees?.length || 0})</span>
+              </label>
+              <button
+                type="button"
+                onClick={handleSmartAssign}
+                disabled={smartAssigning}
+                className="text-[11px] px-2.5 py-1 bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 rounded-lg font-semibold flex items-center space-x-1.5 transition shadow-2xs"
+                title="AI analyzes task skills & companion workload"
+              >
+                {smartAssigning ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3 text-indigo-600" />}
+                <span>✨ AI Smart Assign</span>
+              </button>
+            </div>
+
+            {smartAssignRationale && (
+              <div className="mb-2.5 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-800 flex items-start space-x-2 animate-in fade-in">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600 mt-0.5 shrink-0" />
+                <div>
+                  <div className="font-bold">AI Recommended: {smartAssignRationale.recommendedName}</div>
+                  <p className="text-[10px] text-emerald-700 mt-0.5">{smartAssignRationale.rationale}</p>
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-2">
               {allUsers.map((u) => {
                 const isAssigned = task.assignees?.some(a => a.userId === u.id);
