@@ -5,10 +5,15 @@ async function seed() {
   console.log('🌱 Starting comprehensive database seed with enterprise teams, bosses & Unsplash portraits...');
 
   // Clear existing
+  await prisma.activityLog.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.comment.deleteMany();
+  await prisma.taskLabel.deleteMany();
+  await prisma.subtask.deleteMany();
   await prisma.taskAssignee.deleteMany();
   await prisma.task.deleteMany();
+  await prisma.label.deleteMany();
+  await prisma.sprint.deleteMany();
   await prisma.column.deleteMany();
   await prisma.projectMember.deleteMany();
   await prisma.project.deleteMany();
@@ -132,18 +137,60 @@ async function seed() {
     done: await prisma.column.create({ data: { name: 'Done', order: 4, projectId: p1.id } })
   };
 
+  // PLS Sprints
+  const p1SprintActive = await prisma.sprint.create({
+    data: {
+      projectId: p1.id,
+      name: 'Cycle 14 — Core Engine',
+      goal: 'Ship multiplayer board sync, Gemini AI copilot, and Swiss drafting workspace.',
+      status: 'ACTIVE',
+      startDate: new Date(Date.now() - 86400000 * 5),
+      endDate: new Date(Date.now() + 86400000 * 9)
+    }
+  });
+
+  const p1SprintPlanned = await prisma.sprint.create({
+    data: {
+      projectId: p1.id,
+      name: 'Cycle 15 — Scale & Polish',
+      goal: 'Harden Playwright E2E coverage, command palette, and query latency.',
+      status: 'PLANNED',
+      startDate: new Date(Date.now() + 86400000 * 10),
+      endDate: new Date(Date.now() + 86400000 * 24)
+    }
+  });
+
+  // PLS Labels
+  const p1Labels = {
+    architecture: await prisma.label.create({ data: { projectId: p1.id, name: 'Architecture', color: '#1D4ED8' } }),
+    uiux: await prisma.label.create({ data: { projectId: p1.id, name: 'UI/UX', color: '#E04E2A' } }),
+    backend: await prisma.label.create({ data: { projectId: p1.id, name: 'Backend', color: '#15803D' } }),
+    ai: await prisma.label.create({ data: { projectId: p1.id, name: 'AI', color: '#7C3AED' } }),
+    security: await prisma.label.create({ data: { projectId: p1.id, name: 'Security', color: '#B45309' } })
+  };
+
   // PLS Tasks
   const t1 = await prisma.task.create({
     data: {
       projectId: p1.id,
       columnId: p1Cols.inProgress.id,
+      sprintId: p1SprintActive.id,
       taskNumber: 1,
       title: 'Integrate Gemini AI Copilot for autonomous sprint generation',
       description: 'Connect Google Gemini Flash API with model fallbacks to synthesize tasks, generate acceptance criteria, and provide contextual task guidance.',
       priority: 'URGENT',
+      storyPoints: 8,
       order: 0,
       dueDate: new Date(Date.now() + 86400000 * 2),
-      assignees: { create: [{ userId: createdUsers['alex@pulse.dev'].id }, { userId: createdUsers['priya@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['alex@pulse.dev'].id }, { userId: createdUsers['priya@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.ai.id }, { labelId: p1Labels.backend.id }] },
+      subtasks: {
+        create: [
+          { title: 'Configure Gemini 2.0 Flash client with timeout & fallback', completed: true, order: 0 },
+          { title: 'Implement structured JSON task breakdown parser', completed: true, order: 1 },
+          { title: 'Wire contextual workload & sprint briefing prompts', completed: false, order: 2 }
+        ]
+      }
     }
   });
 
@@ -151,106 +198,189 @@ async function seed() {
     data: {
       projectId: p1.id,
       columnId: p1Cols.inProgress.id,
+      sprintId: p1SprintActive.id,
       taskNumber: 2,
       title: 'Optimize viewport layout and multi-view switcher (Board vs List vs Insights)',
       description: 'Eliminate viewport bottom void with grounded columns and provide structured table view with real-time filters.',
       priority: 'HIGH',
+      storyPoints: 5,
       order: 1,
       dueDate: new Date(Date.now() + 86400000 * 3),
-      assignees: { create: [{ userId: createdUsers['sarah@pulse.dev'].id }, { userId: createdUsers['liam@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['sarah@pulse.dev'].id }, { userId: createdUsers['liam@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.uiux.id }] },
+      subtasks: {
+        create: [
+          { title: 'Build segmented Swiss-grid view switcher', completed: true, order: 0 },
+          { title: 'Implement 2x2 Priority & Workload Matrix view', completed: false, order: 1 }
+        ]
+      }
     }
   });
 
-  await prisma.task.create({
+  const t3 = await prisma.task.create({
     data: {
       projectId: p1.id,
       columnId: p1Cols.todo.id,
+      sprintId: p1SprintActive.id,
       taskNumber: 3,
       title: 'Implement database indexing on Task (projectId, columnId, order)',
       description: 'Add composite indexes to SQLite and Postgres schemas to keep drag-and-drop sub-5ms at 100k tasks.',
       priority: 'HIGH',
+      storyPoints: 3,
       order: 0,
       dueDate: new Date(Date.now() + 86400000 * 5),
-      assignees: { create: [{ userId: createdUsers['michael@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['michael@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.architecture.id }, { labelId: p1Labels.backend.id }] },
+      subtasks: {
+        create: [
+          { title: 'Add @@index([projectId, columnId, order]) to schema.prisma', completed: true, order: 0 },
+          { title: 'Benchmark drag-and-drop batch transaction latency', completed: false, order: 1 }
+        ]
+      }
     }
   });
 
-  await prisma.task.create({
+  const t4 = await prisma.task.create({
     data: {
       projectId: p1.id,
       columnId: p1Cols.todo.id,
+      sprintId: p1SprintActive.id,
       taskNumber: 4,
       title: 'Design interactive project briefing modal with sprint health metrics',
       description: 'Executive briefing modal rendering velocity gauges, blocker alerts, and daily AI standups.',
       priority: 'MEDIUM',
+      storyPoints: 3,
       order: 1,
-      assignees: { create: [{ userId: createdUsers['sofia@pulse.dev'].id }, { userId: createdUsers['marcus@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['sofia@pulse.dev'].id }, { userId: createdUsers['marcus@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.uiux.id }, { labelId: p1Labels.ai.id }] }
     }
   });
 
-  await prisma.task.create({
+  const t5 = await prisma.task.create({
     data: {
       projectId: p1.id,
       columnId: p1Cols.inReview.id,
+      sprintId: p1SprintActive.id,
       taskNumber: 5,
       title: 'Bidirectional WebSocket broadcast on task drag and drop',
       description: 'Real-time multi-tab synchronization with room partitioning under project IDs.',
       priority: 'HIGH',
+      storyPoints: 5,
       order: 0,
-      assignees: { create: [{ userId: createdUsers['carlos@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['carlos@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.architecture.id }, { labelId: p1Labels.backend.id }] },
+      subtasks: {
+        create: [
+          { title: 'Emit task_moved with actor metadata to project room', completed: true, order: 0 },
+          { title: 'Emit subtask_updated and activity_logged events', completed: true, order: 1 }
+        ]
+      }
     }
   });
 
-  await prisma.task.create({
+  const t6 = await prisma.task.create({
     data: {
       projectId: p1.id,
       columnId: p1Cols.done.id,
+      sprintId: p1SprintActive.id,
       taskNumber: 6,
       title: 'Light Theme UI System & high-contrast slate color tokens',
       description: 'Implemented modern clean Light Theme with high contrast slate typography, white cards, and distinct status badges.',
       priority: 'MEDIUM',
+      storyPoints: 3,
       order: 0,
-      assignees: { create: [{ userId: createdUsers['sarah@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['sarah@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.uiux.id }] }
     }
   });
 
-  await prisma.task.create({
+  const t7 = await prisma.task.create({
     data: {
       projectId: p1.id,
       columnId: p1Cols.done.id,
+      sprintId: p1SprintActive.id,
       taskNumber: 7,
       title: 'Authentication & Session Security with bcrypt and JWT tokens',
       description: 'Secure registration, login, and bearer authorization middleware for protected API endpoints.',
       priority: 'HIGH',
+      storyPoints: 5,
       order: 1,
-      assignees: { create: [{ userId: createdUsers['lucas@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['lucas@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.security.id }, { labelId: p1Labels.backend.id }] }
     }
   });
 
-  await prisma.task.create({
+  const t8 = await prisma.task.create({
     data: {
       projectId: p1.id,
       columnId: p1Cols.backlog.id,
+      sprintId: p1SprintPlanned.id,
       taskNumber: 8,
       title: 'Fuzzy command menu (Cmd+K) with natural language task search',
       description: 'Quick switcher supporting fuzzy search across tasks, members, projects, and AI actions.',
       priority: 'LOW',
+      storyPoints: 3,
       order: 0,
-      assignees: { create: [{ userId: createdUsers['liam@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['liam@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.uiux.id }] }
     }
   });
 
-  await prisma.task.create({
+  const t9 = await prisma.task.create({
     data: {
       projectId: p1.id,
       columnId: p1Cols.backlog.id,
+      sprintId: p1SprintPlanned.id,
       taskNumber: 9,
       title: 'Automated E2E Playwright regression suite for board drag actions',
       description: 'Simulate concurrent multi-user drag operations and verify database persistence.',
       priority: 'MEDIUM',
+      storyPoints: 5,
       order: 1,
-      assignees: { create: [{ userId: createdUsers['maya@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['maya@pulse.dev'].id }] },
+      labels: { create: [{ labelId: p1Labels.architecture.id }] }
     }
+  });
+
+  // Initial ActivityLog entries for PLS
+  await prisma.activityLog.createMany({
+    data: [
+      {
+        projectId: p1.id,
+        taskId: t7.id,
+        actorId: createdUsers['lucas@pulse.dev'].id,
+        action: 'TASK_MOVED',
+        details: 'Lucas Tremblay moved #7 from In Review to Done'
+      },
+      {
+        projectId: p1.id,
+        taskId: t6.id,
+        actorId: createdUsers['sarah@pulse.dev'].id,
+        action: 'TASK_MOVED',
+        details: 'Sarah Chen moved #6 from In Progress to Done'
+      },
+      {
+        projectId: p1.id,
+        taskId: t5.id,
+        actorId: createdUsers['carlos@pulse.dev'].id,
+        action: 'SUBTASK_COMPLETED',
+        details: 'Carlos Gomez completed subtask "Emit subtask_updated and activity_logged events" on #5'
+      },
+      {
+        projectId: p1.id,
+        taskId: t1.id,
+        actorId: createdUsers['alex@pulse.dev'].id,
+        action: 'SUBTASK_COMPLETED',
+        details: 'Alex Rivera completed subtask "Implement structured JSON task breakdown parser" on #1'
+      },
+      {
+        projectId: p1.id,
+        taskId: t2.id,
+        actorId: createdUsers['elena@pulse.dev'].id,
+        action: 'SPRINT_CHANGED',
+        details: 'Elena Rostova assigned #2 to Cycle 14 — Core Engine'
+      }
+    ]
   });
 
   // Comments on Task 1
@@ -301,17 +431,36 @@ async function seed() {
     done: await prisma.column.create({ data: { name: 'Done', order: 3, projectId: p2.id } })
   };
 
+  const p2SprintActive = await prisma.sprint.create({
+    data: {
+      projectId: p2.id,
+      name: 'Cycle 6 — Offline Sync',
+      goal: 'Ship biometric auth and SQLite offline mutation queue.',
+      status: 'ACTIVE',
+      startDate: new Date(Date.now() - 86400000 * 3),
+      endDate: new Date(Date.now() + 86400000 * 11)
+    }
+  });
+
   await prisma.task.create({
     data: {
       projectId: p2.id,
       columnId: p2Cols.inProgress.id,
+      sprintId: p2SprintActive.id,
       taskNumber: 1,
       title: 'Biometric FaceID & Fingerprint Authentication flow',
       description: 'Implement local keychain storage and secure biometric hardware gating.',
       priority: 'HIGH',
+      storyPoints: 5,
       order: 0,
       dueDate: new Date(Date.now() + 86400000 * 4),
-      assignees: { create: [{ userId: createdUsers['aisha@pulse.dev'].id }] }
+      assignees: { create: [{ userId: createdUsers['aisha@pulse.dev'].id }] },
+      subtasks: {
+        create: [
+          { title: 'Wire LocalAuthentication / BiometricPrompt', completed: true, order: 0 },
+          { title: 'Add keychain fallback PIN screen', completed: false, order: 1 }
+        ]
+      }
     }
   });
 
@@ -319,10 +468,12 @@ async function seed() {
     data: {
       projectId: p2.id,
       columnId: p2Cols.todo.id,
+      sprintId: p2SprintActive.id,
       taskNumber: 2,
       title: 'Offline write cache using SQLite with conflict-free sync',
       description: 'Allow offline task editing and automatically replay mutations on network reconnect.',
       priority: 'URGENT',
+      storyPoints: 8,
       order: 0,
       assignees: { create: [{ userId: createdUsers['aisha@pulse.dev'].id }] }
     }
@@ -332,10 +483,12 @@ async function seed() {
     data: {
       projectId: p2.id,
       columnId: p2Cols.done.id,
+      sprintId: p2SprintActive.id,
       taskNumber: 3,
       title: 'Haptic feedback on card drag and column drop release',
       description: 'Integrated iOS CoreHaptics and Android HapticFeedbackConstants.',
       priority: 'LOW',
+      storyPoints: 2,
       order: 0,
       assignees: { create: [{ userId: createdUsers['sofia@pulse.dev'].id }] }
     }

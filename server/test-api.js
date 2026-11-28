@@ -1,6 +1,6 @@
 const http = require('http');
 
-const BASE_URL = 'http://localhost:5000/api';
+const BASE_URL = process.env.API_BASE_URL || 'http://localhost:5000/api';
 
 function request(url, options = {}, data = null) {
   return new Promise((resolve, reject) => {
@@ -65,12 +65,98 @@ async function runTests() {
 
   // 5. Fetch Board Details
   const boardRes = await request(`${BASE_URL}/projects/${project.id}`, { headers: authHeaders });
-  console.log(`[PASS] Project columns loaded: ${boardRes.data.project.columns.length} columns`);
-  
+  console.log(`[PASS] Project columns loaded: ${boardRes.data.project.columns.length} columns, ${boardRes.data.project.sprints?.length || 0} sprints, ${boardRes.data.project.labels?.length || 0} labels`);
+  if (!Array.isArray(boardRes.data.project.sprints) || boardRes.data.project.sprints.length === 0) {
+    throw new Error('Expected project.sprints to be populated');
+  }
+  if (!Array.isArray(boardRes.data.project.labels) || boardRes.data.project.labels.length === 0) {
+    throw new Error('Expected project.labels to be populated');
+  }
+
   const inProgressCol = boardRes.data.project.columns.find(c => c.name === 'In Progress');
   const doneCol = boardRes.data.project.columns.find(c => c.name === 'Done');
   const taskToMove = inProgressCol.tasks[0];
   console.log(`[INFO] Found task to move: #${taskToMove.taskNumber} "${taskToMove.title}"`);
+
+  // 5b. Sprints CRUD
+  const listSprintsRes = await request(`${BASE_URL}/sprints?projectId=${project.id}`, { headers: authHeaders });
+  if (listSprintsRes.status !== 200) throw new Error('Failed to list sprints');
+  const createSprintRes = await request(`${BASE_URL}/sprints`, { method: 'POST', headers: authHeaders }, {
+    projectId: project.id,
+    name: 'Test Cycle 99',
+    goal: 'Verify sprint endpoints',
+    status: 'PLANNED'
+  });
+  if (createSprintRes.status !== 201) throw new Error(`Failed to create sprint: ${JSON.stringify(createSprintRes.data)}`);
+  const createdSprintId = createSprintRes.data.sprint.id;
+
+  const patchSprintRes = await request(`${BASE_URL}/sprints/${createdSprintId}`, { method: 'PATCH', headers: authHeaders }, {
+    status: 'ACTIVE',
+    goal: 'Updated sprint goal'
+  });
+  if (patchSprintRes.status !== 200 || patchSprintRes.data.sprint.status !== 'ACTIVE') {
+    throw new Error('Failed to update sprint');
+  }
+  console.log('[PASS] Sprints CRUD (GET, POST, PATCH)');
+
+  // 5c. Labels CRUD
+  const createLabelRes = await request(`${BASE_URL}/projects/${project.id}/labels`, { method: 'POST', headers: authHeaders }, {
+    name: `QA-${Date.now()}`,
+    color: '#0F766E'
+  });
+  if (createLabelRes.status !== 201) throw new Error(`Failed to create label: ${JSON.stringify(createLabelRes.data)}`);
+  const createdLabelId = createLabelRes.data.label.id;
+  const listLabelsRes = await request(`${BASE_URL}/projects/${project.id}/labels`, { headers: authHeaders });
+  if (listLabelsRes.status !== 200) throw new Error('Failed to list labels');
+  console.log('[PASS] Labels GET & POST');
+
+  // 5d. Create Task with sprintId, storyPoints, labelIds + Subtasks CRUD
+  const createTaskRes = await request(`${BASE_URL}/tasks`, { method: 'POST', headers: authHeaders }, {
+    projectId: project.id,
+    columnId: inProgressCol.id,
+    title: 'Verify subtasks and activity log',
+    priority: 'HIGH',
+    storyPoints: 5,
+    sprintId: createdSprintId,
+    labelIds: [createdLabelId]
+  });
+  if (createTaskRes.status !== 201 || createTaskRes.data.task.storyPoints !== 5) {
+    throw new Error(`Failed to create task with new fields: ${JSON.stringify(createTaskRes.data)}`);
+  }
+  const newTaskId = createTaskRes.data.task.id;
+
+  const createSubtaskRes = await request(`${BASE_URL}/tasks/${newTaskId}/subtasks`, { method: 'POST', headers: authHeaders }, {
+    title: 'Check activity log entry'
+  });
+  if (createSubtaskRes.status !== 201) throw new Error('Failed to create subtask');
+  const subtaskId = createSubtaskRes.data.subtask.id;
+
+  const patchSubtaskRes = await request(`${BASE_URL}/tasks/${newTaskId}/subtasks/${subtaskId}`, { method: 'PATCH', headers: authHeaders }, {
+    completed: true
+  });
+  if (patchSubtaskRes.status !== 200 || !patchSubtaskRes.data.subtask.completed) {
+    throw new Error('Failed to toggle subtask');
+  }
+
+  const taskDetailRes = await request(`${BASE_URL}/tasks/${newTaskId}`, { headers: authHeaders });
+  if (taskDetailRes.status !== 200 || !taskDetailRes.data.task.activities?.length) {
+    throw new Error('Expected task details to include activities and subtasks');
+  }
+  console.log(`[PASS] Task + Subtasks + Activity (${taskDetailRes.data.task.activities.length} activities)`);
+
+  // Cleanup created test resources
+  await request(`${BASE_URL}/tasks/${newTaskId}/subtasks/${subtaskId}`, { method: 'DELETE', headers: authHeaders });
+  await request(`${BASE_URL}/tasks/${newTaskId}`, { method: 'DELETE', headers: authHeaders });
+  await request(`${BASE_URL}/projects/${project.id}/labels/${createdLabelId}`, { method: 'DELETE', headers: authHeaders });
+  await request(`${BASE_URL}/sprints/${createdSprintId}`, { method: 'DELETE', headers: authHeaders });
+  console.log('[PASS] Cleanup DELETE endpoints (subtask, task, label, sprint)');
+
+  // 5e. Project Activity Log
+  const activityRes = await request(`${BASE_URL}/projects/${project.id}/activity?limit=10`, { headers: authHeaders });
+  if (activityRes.status !== 200 || !Array.isArray(activityRes.data.activities)) {
+    throw new Error('Failed to fetch project activity');
+  }
+  console.log(`[PASS] Project Activity Log (${activityRes.data.activities.length} entries)`);
 
   // 6. Test Task Move (Kanban drag-and-drop)
   const moveRes = await request(`${BASE_URL}/tasks/move`, { method: 'POST', headers: authHeaders }, {

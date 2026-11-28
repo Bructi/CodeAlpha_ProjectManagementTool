@@ -119,11 +119,16 @@ router.get('/:id', authenticateToken, async (req, res) => {
                     user: { select: { id: true, name: true, email: true, avatarUrl: true } }
                   }
                 },
-                _count: { select: { comments: true } }
+                subtasks: { orderBy: { order: 'asc' } },
+                labels: { include: { label: true } },
+                sprint: { select: { id: true, name: true, status: true } },
+                _count: { select: { comments: true, subtasks: true } }
               }
             }
           }
-        }
+        },
+        sprints: { orderBy: { createdAt: 'desc' } },
+        labels: { orderBy: { name: 'asc' } }
       }
     });
 
@@ -185,6 +190,136 @@ router.post('/:id/members', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Add member error:', error);
     res.status(500).json({ error: 'Failed to add member' });
+  }
+});
+
+// Helper to verify project membership
+async function verifyProjectMember(projectId, userId) {
+  return prisma.project.findFirst({
+    where: {
+      id: projectId,
+      OR: [
+        { ownerId: userId },
+        { members: { some: { userId } } }
+      ]
+    }
+  });
+}
+
+// List labels for a project
+router.get('/:id/labels', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const project = await verifyProjectMember(id, req.user.id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found or unauthorized' });
+    }
+
+    const labels = await prisma.label.findMany({
+      where: { projectId: id },
+      orderBy: { name: 'asc' }
+    });
+
+    res.json({ labels });
+  } catch (error) {
+    console.error('Fetch labels error:', error);
+    res.status(500).json({ error: 'Failed to fetch labels' });
+  }
+});
+
+// Create a label in a project
+router.post('/:id/labels', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, color } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: 'Label name is required' });
+    }
+
+    const project = await verifyProjectMember(id, req.user.id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found or unauthorized' });
+    }
+
+    const label = await prisma.label.create({
+      data: {
+        projectId: id,
+        name: name.trim(),
+        color: color || '#1D4ED8'
+      }
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`project:${id}`).emit('label_created', label);
+    }
+
+    res.status(201).json({ label });
+  } catch (error) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'A label with this name already exists in the project' });
+    }
+    console.error('Create label error:', error);
+    res.status(500).json({ error: 'Failed to create label' });
+  }
+});
+
+// Delete a label from a project
+router.delete('/:id/labels/:labelId', authenticateToken, async (req, res) => {
+  try {
+    const { id, labelId } = req.params;
+    const project = await verifyProjectMember(id, req.user.id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found or unauthorized' });
+    }
+
+    const label = await prisma.label.findFirst({
+      where: { id: labelId, projectId: id }
+    });
+    if (!label) {
+      return res.status(404).json({ error: 'Label not found' });
+    }
+
+    await prisma.label.delete({ where: { id: labelId } });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`project:${id}`).emit('label_deleted', { labelId });
+    }
+
+    res.json({ message: 'Label deleted successfully' });
+  } catch (error) {
+    console.error('Delete label error:', error);
+    res.status(500).json({ error: 'Failed to delete label' });
+  }
+});
+
+// Get project activity log
+router.get('/:id/activity', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 30, 1), 100);
+
+    const project = await verifyProjectMember(id, req.user.id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found or unauthorized' });
+    }
+
+    const activities = await prisma.activityLog.findMany({
+      where: { projectId: id },
+      include: {
+        actor: { select: { id: true, name: true, avatarUrl: true } },
+        task: { select: { id: true, taskNumber: true, title: true } }
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit
+    });
+
+    res.json({ activities });
+  } catch (error) {
+    console.error('Fetch activity error:', error);
+    res.status(500).json({ error: 'Failed to fetch project activity' });
   }
 });
 
