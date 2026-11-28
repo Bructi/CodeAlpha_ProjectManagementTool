@@ -268,7 +268,7 @@ export default function Navbar({
 
       {/* Project Members Modal */}
       {membersModalOpen && (
-        <div className="fixed inset-0 bg-ink-primary/30 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-ink-primary/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
           <div className="bg-surface border border-border-strong rounded-md w-full max-w-md shadow-popover overflow-hidden">
             <div className="px-5 py-3.5 border-b border-hairline bg-subtle flex items-center justify-between">
               <div>

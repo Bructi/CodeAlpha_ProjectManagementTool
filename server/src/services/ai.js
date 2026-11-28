@@ -4,9 +4,9 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
 const MODELS = [
   'gemini-2.5-flash',
-  'gemini-3.8-flash',
-  'gemini-flash-latest',
-  'gemini-2.5-flash-lite'
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-flash-latest'
 ];
 
 async function callGemini(prompt, systemInstruction = '', jsonMode = false) {
@@ -28,7 +28,7 @@ async function callGemini(prompt, systemInstruction = '', jsonMode = false) {
         ],
         generationConfig: {
           temperature: 0.3,
-          maxOutputTokens: 2048,
+          maxOutputTokens: 4096,
           ...(jsonMode ? { responseMimeType: "application/json" } : {})
         }
       };
@@ -46,7 +46,12 @@ async function callGemini(prompt, systemInstruction = '', jsonMode = false) {
       }
 
       const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const text = parts
+        .filter((p) => typeof p.text === 'string' && !p.thought)
+        .map((p) => p.text)
+        .join('\n')
+        .trim();
       if (text) {
         return text;
       }
@@ -121,8 +126,21 @@ Return ONLY valid JSON matching this exact structure:
   const aiResult = await callGemini(prompt, 'Return strictly valid JSON only. No markdown formatting around it.', true);
   if (aiResult) {
     try {
-      const cleanJson = aiResult.replace(/```json/g, '').replace(/```/g, '').trim();
-      return JSON.parse(cleanJson);
+      const cleanJson = aiResult.replace(/```json/gi, '').replace(/```/g, '').trim();
+      const parsed = JSON.parse(cleanJson);
+      const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.tasks) ? parsed.tasks : [];
+      const sanitized = list
+        .filter((t) => t && typeof t === 'object' && typeof t.title === 'string' && t.title.trim())
+        .map((t) => ({
+          title: t.title.trim(),
+          description: typeof t.description === 'string' ? t.description : '',
+          priority: ['URGENT', 'HIGH', 'MEDIUM', 'LOW'].includes(t.priority) ? t.priority : 'MEDIUM',
+          columnName: typeof t.columnName === 'string' ? t.columnName : 'To Do',
+          suggestedAssigneeName: typeof t.suggestedAssigneeName === 'string' ? t.suggestedAssigneeName : undefined,
+        }));
+      if (sanitized.length > 0) {
+        return sanitized;
+      }
     } catch (e) {
       console.warn('Failed to parse AI JSON:', e);
     }

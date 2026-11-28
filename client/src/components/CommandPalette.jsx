@@ -103,17 +103,33 @@ export default function CommandPalette({
     }
   };
 
+  const groupedSections = useMemo(() => {
+    const groups = [];
+    const byName = new Map();
+    items.forEach((item, idx) => {
+      if (!byName.has(item.group)) {
+        const section = { name: item.group, entries: [] };
+        byName.set(item.group, section);
+        groups.push(section);
+      }
+      byName.get(item.group).entries.push({ item, idx });
+    });
+    return groups;
+  }, [items]);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 bg-ink-primary/30 z-50 flex items-start justify-center pt-[12vh] px-4">
+    <div className="fixed inset-0 bg-ink-primary/45 backdrop-blur-[2px] z-50 flex items-start justify-center pt-[11vh] px-4">
       <div className="fixed inset-0" onClick={onClose} />
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Command Palette"
         className="relative z-10 w-full max-w-xl bg-surface border border-border-strong rounded-md shadow-popover overflow-hidden"
       >
-        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-hairline bg-canvas">
+        {/* Search Input */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-hairline bg-surface">
           <Search className="w-4 h-4 text-ink-muted shrink-0" />
           <input
             ref={inputRef}
@@ -121,56 +137,93 @@ export default function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type a command, task key (PLS-1), or view..."
-            className="flex-1 bg-transparent text-xs text-ink-primary placeholder:text-ink-muted outline-none"
+            placeholder="Search tasks (PLS-1), switch views, or run a command..."
+            className="flex-1 bg-transparent text-sm text-ink-primary placeholder:text-ink-muted outline-none"
           />
-          <kbd className="font-mono text-[10px] text-ink-muted bg-surface border border-hairline px-1.5 py-0.5 rounded">
+          <kbd className="font-mono text-[10px] font-medium text-ink-secondary bg-subtle border border-hairline px-1.5 py-0.5 rounded">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-80 overflow-y-auto divide-y divide-hairline">
+        {/* Grouped Results */}
+        <div className="max-h-[380px] overflow-y-auto bg-surface py-1.5">
           {items.length === 0 ? (
-            <div className="py-10 text-center text-xs text-ink-muted">
-              No matching commands or tasks.
+            <div className="py-12 text-center text-xs text-ink-muted">
+              No matching commands, views, or tasks.
             </div>
           ) : (
-            items.map((item, idx) => {
-              const Icon = item.icon;
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => {
-                    item.run();
-                    onClose();
-                  }}
-                  className={`w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 text-xs transition-colors ${
-                    isActive ? 'bg-signal-tint/50 text-ink-primary' : 'text-ink-secondary hover:bg-canvas'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {Icon ? (
-                      <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-signal' : 'text-ink-muted'}`} />
-                    ) : (
-                      <span className="w-1.5 h-1.5 rounded-[1px] bg-signal shrink-0" />
-                    )}
-                    <span className="font-medium truncate">{item.label}</span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {item.meta && (
-                      <span className="font-mono text-[10px] text-ink-muted">{item.meta}</span>
-                    )}
-                    <span className="font-mono text-[10px] text-ink-muted bg-subtle px-1.5 py-0.5 rounded border border-hairline">
-                      {item.group}
-                    </span>
-                  </div>
-                </button>
-              );
-            })
+            groupedSections.map((section) => (
+              <div key={section.name} className="mb-1 last:mb-0">
+                <div className="px-4 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-ink-muted bg-canvas/80 border-y border-hairline/60">
+                  {section.name}
+                </div>
+                <div className="py-1">
+                  {section.entries.map(({ item, idx }) => {
+                    const Icon = item.icon;
+                    const isActive = idx === activeIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onClick={() => {
+                          item.run();
+                          onClose();
+                        }}
+                        className={`w-full text-left px-4 py-2 flex items-center justify-between gap-3 text-xs transition-colors ${
+                          isActive
+                            ? 'bg-signal-tint text-ink-primary font-semibold'
+                            : 'text-ink-secondary hover:bg-canvas'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {Icon ? (
+                            <Icon
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isActive ? 'text-signal' : 'text-ink-muted'
+                              }`}
+                            />
+                          ) : (
+                            <span className="w-1.5 h-1.5 rounded-[1px] bg-signal shrink-0" />
+                          )}
+                          <span className="truncate">{item.label}</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {item.meta && (
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
+                              {item.meta}
+                            </span>
+                          )}
+                          {item.shortcut && (
+                            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-subtle text-ink-primary border border-hairline">
+                              {item.shortcut}
+                            </kbd>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
           )}
+        </div>
+
+        {/* Footer Hints */}
+        <div className="px-4 py-2 border-t border-hairline bg-subtle flex items-center justify-between text-[11px] text-ink-secondary">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1">
+              <kbd className="font-mono text-[10px] bg-surface border border-hairline px-1 rounded">↑↓</kbd>
+              Navigate
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="font-mono text-[10px] bg-surface border border-hairline px-1 rounded">↵</kbd>
+              Select
+            </span>
+          </div>
+          <span className="font-mono text-[10px] text-ink-muted tabular-nums">
+            {items.length} results
+          </span>
         </div>
       </div>
     </div>
