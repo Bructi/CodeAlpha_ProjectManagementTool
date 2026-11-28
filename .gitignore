@@ -6,3 +6,4 @@ build/
 *.db-journal
 .DS_Store
 *.log
+demo/

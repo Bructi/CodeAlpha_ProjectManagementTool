@@ -1,97 +1,174 @@
-# ⚡ Pulse — Collaborative Project Management Tool
+<div align="center">
 
-> A collaborative, real-time project management tool inspired by **Linear**, **Trello**, and **Asana**. Built for high craft, low cognitive friction, and instantaneous multi-user synchronization.
+# 📐 Pulse — Architectural Project Management Workspace
 
-![Pulse Linear Design](https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&auto=format&fit=crop&q=80)
+**A real-time, keyboard-first collaborative project management platform built with a Swiss Drafting Precision interface, Gemini 2.5 Flash AI Copilot, and live Socket.io synchronization.**
 
----
+[![React 18](https://img.shields.io/badge/React-18.3-141413?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-5.4-141413?style=for-the-badge&logo=vite&logoColor=646CFF)](https://vitejs.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-141413?style=for-the-badge&logo=tailwindcss&logoColor=38B2AC)](https://tailwindcss.com/)
+[![Express.js](https://img.shields.io/badge/Express-4.x-141413?style=for-the-badge&logo=express&logoColor=FFFFFF)](https://expressjs.com/)
+[![Prisma](https://img.shields.io/badge/Prisma_ORM-SQLite-141413?style=for-the-badge&logo=prisma&logoColor=2D3748)](https://www.prisma.io/)
+[![Socket.io](https://img.shields.io/badge/Socket.io-4.7-141413?style=for-the-badge&logo=socketdotio&logoColor=FFFFFF)](https://socket.io/)
+[![Gemini 2.5 Flash](https://img.shields.io/badge/Gemini-2.5_Flash-E04E2A?style=for-the-badge&logo=googlegemini&logoColor=FFFFFF)](https://ai.google.dev/)
 
-## 🌟 Core Features
-
-- **🔐 Full Authentication System**:
-  - Secure registration & login with password hashing (`bcryptjs`) and JWT token authentication.
-  - Multi-profile demo logins for 1-click team switching.
-- **📁 Group Projects & Workspaces**:
-  - Create and manage projects with custom keys (`PLS`, `PRJ`, `DEV`).
-  - Add, invite, and manage team members with role-based access (`ADMIN`, `MEMBER`, `VIEWER`).
-- **📋 Kanban Boards & Custom Columns**:
-  - Drag-and-drop workflow (`Backlog`, `To Do`, `In Progress`, `In Review`, `Done`).
-  - Fluid card physics using `@hello-pangea/dnd`.
-  - Add custom columns on the fly.
-- **🎯 Task Cards & Detail Drawer**:
-  - Priority levels (`Urgent`, `High`, `Medium`, `Low`) with Linear-styled status badges.
-  - Due dates, multiple assignees, markdown descriptions, task identifiers (`#PLS-1`).
-  - Quick keyboard shortcut: Press <kbd>C</kbd> to open new task modal, <kbd>Esc</kbd> to close.
-- **💬 In-Task Communication**:
-  - Threaded comment section inside each task.
-  - Author avatars, timestamps, and instant optimistic updates.
-- **🔌 Real-Time Multi-User Sync (WebSockets)**:
-  - Powered by `Socket.io` room partitioning (`project:${projectId}`).
-  - Instant live synchronization across open browser tabs when peers drag cards or edit tasks.
-  - Live active viewer presence pills in navigation.
-- **🔔 Notification Center**:
-  - Interactive top-nav bell with unread badge counter.
-  - Alerts for task assignments and discussions with "Mark all read" capability.
+</div>
 
 ---
 
-## 🛠️ Tech Stack (Requested Architecture)
+## ✨ Overview
+
+**Pulse** replaces generic dark-mode templates with a warm **Swiss Drafting Precision** studio aesthetic—built for engineering teams that value legibility, keyboard speed, and real execution workflows.
+
+From cross-project personal focus triage (**My Work**) to cycle-protected **Task Dependencies**, live **Time Tracking**, **Saved Views**, **Bulk Operations**, and an embedded **Gemini 2.5 Flash Copilot**, every interaction is backed by relational SQLite persistence and real-time WebSocket rooms.
+
+---
+
+## 🎨 Design System — *Swiss Drafting Precision*
+
+| Token | Hex | Role |
+| :--- | :--- | :--- |
+| **Warm Drafting Paper** | `#F7F6F2` | Primary application canvas |
+| **Crisp Sheet** | `#FFFFFF` | Elevated cards, drawers, modals, and command surfaces |
+| **Recessed Well** | `#EFECE6` | Kanban column tracks and secondary containers |
+| **Structural Hairline** | `#E2DFD7` | 1px architectural borders and grid dividers |
+| **Architectural Carbon** | `#141413` | High-contrast primary typography |
+| **Signal Vermilion** | `#E04E2A` | Primary CTAs, active tabs, and urgent indicators |
+| **Blueprint Cobalt** | `#1D4ED8` | Active in-progress states |
+| **Drafting Green** | `#15803D` | Completion, velocity progress, and live presence |
+
+- **Typography**: [`Instrument Sans`](https://fonts.google.com/specimen/Instrument+Sans) for crisp UI hierarchy + [`JetBrains Mono`](https://fonts.google.com/specimen/JetBrains+Mono) (`tabular-nums`) for issue keys (`PLS-1`), story points, timers, and shortcut badges.
+
+---
+
+## 🚀 Core & Power Features
+
+### 1. 🗂️ Five Purpose-Built Workspace Views
+| View | Purpose |
+| :--- | :--- |
+| **My Work** | Cross-project personal focus inbox grouped by **Overdue**, **Urgent & High**, **In Progress**, **Upcoming**, and **Completed** with 1-click column transitions. |
+| **Board** | Fluid drag-and-drop Kanban columns (`@hello-pangea/dnd`) with custom column creation, label chips, subtask progress, blocker badges, and time-logged pills. |
+| **List** | High-density sortable table with **multi-select checkboxes**, a floating **Bulk Actions** bar (column, priority, sprint, delete), and **1-click CSV / JSON export**. |
+| **Matrix** | Priority quadrants (`Urgent` / `High` / `Medium` / `Low`) paired with an assignee workload matrix for instant bottleneck spotting. |
+| **Insights & Cycles** | Sprint/Cycle lifecycle management (`PLANNED`, `ACTIVE`, `COMPLETED`), label manager, story point velocity metrics, and live project activity log. |
+
+### 2. ⌘K Command Palette & Keyboard-First UX
+- Press <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> to fuzzy-search tasks (`PLS-1`), switch projects, jump between views, apply saved views, filter by priority, or launch **AI Copilot**.
+- Press <kbd>C</kbd> anywhere to open **Create Task**, and <kbd>Esc</kbd> to close drawers or modals.
+
+### 3. 🔍 Split-Pane Task Inspector Drawer
+- Docked `480px` inspector keeps your board visible while editing:
+  - **Subtasks Checklist**: Add, toggle, reorder, delete, or AI-generate engineering checklists.
+  - **Task Dependencies**: Link `Blocked By` / `Blocking` tasks with **server-side BFS cycle detection** and clear blocker indicators.
+  - **Live Time Tracking & Worklogs**: Built-in **Start / Pause / Stop & Log** timer, manual minute logging with notes, and `estimatedMinutes` tracking.
+  - **Labels, Story Points & Cycles**: Assign Fibonacci story points (`1, 2, 3, 5, 8`), custom colored labels, sprints, and multiple collaborators.
+  - **Comments & Activity Log**: Real-time threaded discussions alongside an automatic audit trail.
+
+### 4. 🤖 Gemini 2.5 Flash AI Copilot
+- **Copilot Chat**: Context-aware assistant with live visibility into columns, tasks, deadlines, and team workload.
+- **Team Workload Analysis**: Evaluates sprint fairness, idle capacity, and bottlenecks across team members.
+- **Sprint Generator**: Converts natural-language feature specs into structured tasks with suggested assignees and columns.
+- **Executive Briefing**: One-click sprint health, velocity, and risk summary.
+- **In-Task Assistance**: Generate technical task breakdowns and draft discussion replies directly inside the inspector.
+
+### 5. 👤 User Profile, Availability & Security
+- **Profile & Security Modal**: Accessible from the user menu—upload custom avatars (validated non-SVG base64 up to 500 KB or `http(s)://` URL), edit bio, job title, department, location, timezone, and skill tags.
+- **Live Availability States**: Toggle between `AVAILABLE`, `FOCUS`, `MEETING`, and `OOO`.
+- **Personal Stats & Password Security**: View assigned/completed tasks, active projects, and total logged minutes, or update passwords with `bcryptjs` verification.
+
+### 6. 💾 Saved Views & Real-Time Socket.io Sync
+- Persist custom filter combinations (`search`, `sprint`, `label`, `priority`) per project in SQLite (`SavedView`) and switch in 1 click.
+- Bidirectional `Socket.io` rooms (`project:${projectId}`, `task:${taskId}`) broadcast task moves, subtasks, dependencies, time logs, sprints, labels, bulk updates, and live presence avatars.
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client["React 18 + Vite + Tailwind (Port 5173)"]
+        UI["5 Workspace Views + Command Palette"]
+        Drawer["Split-Pane Task Inspector + Live Timer"]
+        Profile["Profile & Security Modal"]
+        SocketC["Socket.io Client"]
+    end
+
+    subgraph Server["Express.js + Socket.io (Port 5000)"]
+        Auth["/api/auth (JWT + bcrypt + Profile)"]
+        Projects["/api/projects (Sprints, Labels, Views, Activity)"]
+        Tasks["/api/tasks (My Work, Bulk, Deps, Subtasks, TimeLogs)"]
+        AI["/api/ai (Gemini 2.5 Flash Service)"]
+        SocketS["Socket.io Room Gateway"]
+    end
+
+    DB[("SQLite via Prisma ORM")]
+
+    UI -->|REST / Axios| Auth
+    UI -->|REST / Axios| Projects
+    Drawer -->|REST / Axios| Tasks
+    Profile -->|REST / Axios| Auth
+    UI -->|REST / Axios| AI
+    SocketC <-->|WebSockets| SocketS
+    Auth --> DB
+    Projects --> DB
+    Tasks --> DB
+```
+
+---
+
+## 🛠️ Tech Stack
 
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
-| **Frontend** | **React 18** (Vite) | Fast, responsive Single Page Application with optimized bundle splitting. |
-| **Styling** | **Tailwind CSS** | Configured with exact design tokens from `awesome-design-md` (`linear.app`). |
-| **Icons** | **Lucide React** | Clean, minimalist SVG icons. |
-| **Backend** | **Express.js** + Node.js | Robust REST API endpoints & middleware. |
-| **Real-Time** | **Socket.io** | Bidirectional WebSocket event gateway. |
-| **Database** | **SQLite** via **Prisma ORM** | Zero-config embedded local database with relational schemas & migrations. |
+| **Frontend** | **React 18** + **Vite 5** | Fast SPA with modular views, contexts, and toast notifications |
+| **Styling** | **Tailwind CSS 3.4** | Swiss Drafting Precision design tokens & `tabular-nums` typography |
+| **Drag & Drop** | **@hello-pangea/dnd** | Smooth Kanban column and card reordering |
+| **Icons** | **Lucide React** | Crisp architectural SVG iconography |
+| **Backend** | **Express.js** + **Node.js** | REST API with project-membership authorization & validation |
+| **Real-Time** | **Socket.io 4.7** | Room-scoped live updates and peer presence |
+| **Database** | **SQLite** + **Prisma ORM** | Relational schema (`User`, `Project`, `Sprint`, `Task`, `Subtask`, `TaskDependency`, `TimeLog`, `SavedView`, `Label`, `ActivityLog`) |
+| **AI Engine** | **Google Gemini 2.5 Flash** | Copilot chat, sprint generation, briefings, smart assign & breakdowns |
 
 ---
 
-## 🎨 Design System (`awesome-design-md`)
-
-Crafted using the design language of `linear.app`:
-- **Canvas**: `#010102` (deep dark surface)
-- **Panels & Cards**: `#0f1011`, `#141516` (subtle charcoal elevation)
-- **Hairline Borders**: `#23252a`, `#34343a`
-- **Accent**: `#5e6ad2` (signature Linear lavender-blue)
-- **Typography**: Inter with tight negative tracking on headlines.
-
----
-
-## 🚀 Getting Started
+## 🚦 Getting Started
 
 ### 1. Prerequisites
-- **Node.js**: v18+ or v24+
-- **npm**: v9+
+- **Node.js** v18+ (tested on v24)
+- **npm** v9+
 
-### 2. Run the Full-Stack Application
-
-You can launch both server and client together with one command from the project root:
-
+### 2. Install & Initialize Database
 ```bash
-npm run dev
-```
+# Install root, server, and client dependencies
+npm run install:all
 
-Or run them individually in separate terminals:
-
-```bash
-# Terminal 1 - Backend (Port 5000)
+# Sync Prisma schema & seed sample data
 cd server
-npm run dev
-
-# Terminal 2 - Frontend (Port 5173)
-cd client
-npm run dev
+npx prisma db push
+node src/seed.js
+cd ..
 ```
 
-Open your browser at: **[http://localhost:5173](http://localhost:5173)**
+### 3. Configure Environment
+Create `server/.env` (never commit secrets):
+```env
+PORT=5000
+JWT_SECRET=your_secure_jwt_secret
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+### 4. Run Full-Stack App
+```bash
+npm run dev
+```
+- **Frontend**: [http://localhost:5173](http://localhost:5173)
+- **Backend API**: [http://localhost:5000](http://localhost:5000)
 
 ---
 
-## 👥 Demo Accounts (Pre-Seeded)
+## 👥 Pre-Seeded Demo Accounts
 
-The SQLite database is pre-seeded with sample team accounts (all use password: `password123`):
+All pre-seeded accounts use password `password123` (plus **1-Click Quick Demo Login** buttons on the Sign In page):
 
 | Name | Email | Role |
 | :--- | :--- | :--- |
@@ -99,17 +176,15 @@ The SQLite database is pre-seeded with sample team accounts (all use password: `
 | **Sarah Chen** | `sarah@pulse.dev` | Engineering Lead |
 | **David Kim** | `david@pulse.dev` | Frontend Engineer |
 
-*Tip: The Sign In page features **1-Click Quick Demo Login** buttons for instant testing without typing.*
-
 ---
 
-## 🧪 Integration Verification
-
-To run the automated backend test suite:
+## 🧪 Verification & Testing
 
 ```bash
+# 1. Build frontend production bundle
+npm run build
+
+# 2. Run backend API integration tests (requires server running on port 5000)
 cd server
 node test-api.js
 ```
-
-All 8 integration test scenarios will execute and verify database persistence, JWT auth, Kanban drag-and-drop moves, and comments.
