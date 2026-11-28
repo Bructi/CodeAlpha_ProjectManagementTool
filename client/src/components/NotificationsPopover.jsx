@@ -13,8 +13,8 @@ export default function NotificationsPopover() {
   const fetchNotifications = async () => {
     try {
       const res = await api.get('/notifications');
-      setNotifications(res.data.notifications);
-      setUnreadCount(res.data.unreadCount);
+      setNotifications(res.data.notifications || []);
+      setUnreadCount(res.data.unreadCount || 0);
     } catch (e) {
       console.error(e);
     }
@@ -27,20 +27,21 @@ export default function NotificationsPopover() {
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('notification_received', (notif) => {
-      setNotifications(prev => [notif, ...prev]);
-      setUnreadCount(c => c + 1);
-    });
+    const handleNotification = (notif) => {
+      setNotifications((prev) => [notif, ...prev]);
+      setUnreadCount((c) => c + 1);
+    };
 
+    socket.on('notification_received', handleNotification);
     return () => {
-      socket.off('notification_received');
+      socket.off('notification_received', handleNotification);
     };
   }, [socket]);
 
   const markAllRead = async () => {
     try {
       await api.post('/notifications/read-all');
-      setNotifications(notifications.map(n => ({ ...n, read: true })));
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       setUnreadCount(0);
     } catch (e) {
       console.error(e);
@@ -50,8 +51,8 @@ export default function NotificationsPopover() {
   const markSingleRead = async (id) => {
     try {
       await api.patch(`/notifications/${id}/read`);
-      setNotifications(notifications.map(n => n.id === id ? ({ ...n, read: true }) : n));
-      setUnreadCount(c => Math.max(0, c - 1));
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+      setUnreadCount((c) => Math.max(0, c - 1));
     } catch (e) {
       console.error(e);
     }
@@ -60,13 +61,15 @@ export default function NotificationsPopover() {
   return (
     <div className="relative">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
-        className="relative p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
+        aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+        className="relative w-10 h-10 flex items-center justify-center text-ink-secondary hover:text-ink-primary hover:bg-subtle rounded transition-colors"
         title="Notifications"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 bg-indigo-600 text-white font-mono text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-white">
+          <span className="absolute top-1.5 right-1.5 bg-signal text-white font-mono text-[9px] font-semibold min-w-[16px] h-4 px-1 rounded flex items-center justify-center tabular-nums">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -75,20 +78,21 @@ export default function NotificationsPopover() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-2xl shadow-elevated z-50 overflow-hidden animate-in fade-in duration-150">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <div className="flex items-center space-x-2">
-                <span className="text-xs font-bold text-slate-900">Notifications</span>
+          <div className="absolute right-0 mt-1.5 w-80 bg-surface border border-border-strong rounded-md shadow-popover z-50 overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-hairline flex items-center justify-between bg-subtle">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-ink-primary">Notifications</span>
                 {unreadCount > 0 && (
-                  <span className="bg-indigo-100 text-indigo-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  <span className="font-mono text-[10px] font-semibold bg-signal-tint text-signal border border-signal/20 px-1.5 py-0.5 rounded tabular-nums">
                     {unreadCount} new
                   </span>
                 )}
               </div>
               {unreadCount > 0 && (
                 <button
+                  type="button"
                   onClick={markAllRead}
-                  className="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center space-x-1"
+                  className="text-[11px] text-status-progress hover:underline font-medium flex items-center gap-1"
                 >
                   <Check className="w-3 h-3" />
                   <span>Mark all read</span>
@@ -96,28 +100,29 @@ export default function NotificationsPopover() {
               )}
             </div>
 
-            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+            <div className="max-h-72 overflow-y-auto divide-y divide-hairline">
               {notifications.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-400">
-                  No notifications yet
+                <div className="py-10 text-center text-xs text-ink-muted">
+                  All caught up. No notifications.
                 </div>
               ) : (
                 notifications.map((n) => (
-                  <div
+                  <button
+                    type="button"
                     key={n.id}
                     onClick={() => !n.read && markSingleRead(n.id)}
-                    className={`p-3.5 text-xs transition cursor-pointer hover:bg-slate-50 ${
-                      !n.read ? 'bg-indigo-50/50' : ''
+                    className={`w-full text-left p-3 text-xs transition-colors hover:bg-canvas ${
+                      !n.read ? 'bg-signal-tint/40' : ''
                     }`}
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="font-semibold text-slate-900">{n.title}</div>
-                      <span className="text-[10px] text-slate-400">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-semibold text-ink-primary">{n.title}</div>
+                      <span className="font-mono text-[10px] text-ink-muted shrink-0">
                         {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
                       </span>
                     </div>
-                    <p className="text-slate-600 text-[11px] mt-1">{n.message}</p>
-                  </div>
+                    <p className="text-ink-secondary text-[11px] mt-1 leading-relaxed">{n.message}</p>
+                  </button>
                 ))
               )}
             </div>
