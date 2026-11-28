@@ -2,50 +2,57 @@ import React, { useState, useEffect, useMemo } from 'react';
 import api from './api/client';
 import { useAuth } from './context/AuthContext';
 import { useSocket } from './context/SocketContext';
+import { useToast } from './context/ToastContext';
 import AuthPage from './pages/AuthPage';
 import Navbar from './components/Navbar';
 import KanbanBoard from './components/KanbanBoard';
 import ListView from './components/ListView';
-import TaskModal from './components/TaskModal';
+import MatrixView from './components/MatrixView';
+import InsightsView from './components/InsightsView';
+import TaskInspectorDrawer from './components/TaskInspectorDrawer';
 import CreateTaskModal from './components/CreateTaskModal';
 import CreateProjectModal from './components/CreateProjectModal';
 import AiCopilotModal from './components/AiCopilotModal';
-import { 
-  Kanban, 
-  List, 
-  Search, 
-  BarChart3, 
-  CheckCircle2, 
-  Clock, 
-  AlertTriangle,
-  Sparkles
+import CommandPalette from './components/CommandPalette';
+import {
+  Kanban,
+  List,
+  Grid2X2,
+  BarChart3,
+  Search,
+  Loader2,
 } from 'lucide-react';
 
 export default function App() {
   const { user, loading: authLoading } = useAuth();
   const { socket, joinProject, leaveProject } = useSocket();
+  const { addToast } = useToast();
 
   const [projects, setProjects] = useState([]);
   const [currentProject, setCurrentProject] = useState(null);
   const [columns, setColumns] = useState([]);
+  const [sprints, setSprints] = useState([]);
+  const [labels, setLabels] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
   const [loadingBoard, setLoadingBoard] = useState(false);
 
-  // View mode: 'board' | 'list' | 'analytics'
+  // View mode: 'board' | 'list' | 'matrix' | 'analytics'
   const [viewMode, setViewMode] = useState('board');
-  
-  // Search & Filter state
+
+  // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [sprintFilter, setSprintFilter] = useState('ALL');
+  const [labelFilter, setLabelFilter] = useState('ALL');
 
-  // Modals state
+  // Drawers & Modals
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [createTaskModalOpen, setCreateTaskModalOpen] = useState(false);
   const [targetColumnId, setTargetColumnId] = useState(null);
   const [createProjectModalOpen, setCreateProjectModalOpen] = useState(false);
   const [aiCopilotModalOpen, setAiCopilotModalOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
-  // Fetch all users
   const fetchUsers = async () => {
     try {
       const res = await api.get('/auth/users');
@@ -55,34 +62,40 @@ export default function App() {
     }
   };
 
-  // Fetch projects
-  const fetchProjects = async () => {
-    try {
-      const res = await api.get('/projects');
-      setProjects(res.data.projects || []);
-      if (res.data.projects?.length > 0 && !currentProject) {
-        selectProject(res.data.projects[0]);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  // Select project & load board details
   const selectProject = async (proj) => {
-    if (currentProject?.id) {
+    if (currentProject?.id && currentProject.id !== proj.id) {
       leaveProject(currentProject.id);
     }
+    setActiveTaskId(null);
+    setSprintFilter('ALL');
+    setLabelFilter('ALL');
     setLoadingBoard(true);
     try {
       const res = await api.get(`/projects/${proj.id}`);
-      setCurrentProject(res.data.project);
-      setColumns(res.data.project.columns || []);
+      const loaded = res.data.project;
+      setCurrentProject(loaded);
+      setColumns(loaded.columns || []);
+      setSprints(loaded.sprints || []);
+      setLabels(loaded.labels || []);
       joinProject(proj.id);
     } catch (e) {
       console.error(e);
+      addToast('Failed to load project workspace.', 'error');
     } finally {
       setLoadingBoard(false);
+    }
+  };
+
+  const fetchProjects = async () => {
+    try {
+      const res = await api.get('/projects');
+      const list = res.data.projects || [];
+      setProjects(list);
+      if (list.length > 0 && !currentProject) {
+        selectProject(list[0]);
+      }
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -93,50 +106,59 @@ export default function App() {
     }
   }, [user]);
 
-  // Keyboard shortcut listener: 'c' opens create task modal, 'esc' closes modal
+  // Global Keyboard Shortcuts: Cmd/Ctrl+K, C, Esc
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
         return;
       }
+
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        return;
+      }
+
       if (e.key === 'c' || e.key === 'C') {
         e.preventDefault();
         setCreateTaskModalOpen(true);
-      }
-      if (e.key === 'Escape') {
+      } else if (e.key === 'Escape') {
+        setCommandPaletteOpen(false);
         setActiveTaskId(null);
         setCreateTaskModalOpen(false);
         setCreateProjectModalOpen(false);
+        setAiCopilotModalOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // WebSockets Real-Time Listeners
+  // Socket.io Real-Time Listeners
   useEffect(() => {
     if (!socket || !currentProject) return;
 
-    socket.on('task_moved', ({ taskId, sourceColumnId, targetColumnId, newOrder }) => {
-      setColumns(prevColumns => {
+    const handleTaskMoved = ({ taskId, sourceColumnId, targetColumnId, newOrder }) => {
+      setColumns((prevColumns) => {
         let movedTask = null;
-        const newCols = prevColumns.map(col => {
+        const newCols = prevColumns.map((col) => {
           if (col.id === sourceColumnId) {
-            const remainingTasks = col.tasks.filter(t => {
+            const remaining = col.tasks.filter((t) => {
               if (t.id === taskId) {
                 movedTask = { ...t, columnId: targetColumnId };
                 return false;
               }
               return true;
             });
-            return { ...col, tasks: remainingTasks };
+            return { ...col, tasks: remaining };
           }
           return col;
         });
 
         if (!movedTask) return prevColumns;
 
-        return newCols.map(col => {
+        return newCols.map((col) => {
           if (col.id === targetColumnId) {
             const targetTasks = [...(col.tasks || [])];
             targetTasks.splice(newOrder, 0, movedTask);
@@ -145,67 +167,132 @@ export default function App() {
           return col;
         });
       });
-    });
+    };
 
-    socket.on('task_created', ({ task, columnId }) => {
-      setColumns(prevColumns =>
-        prevColumns.map(col => {
+    const handleTaskCreated = ({ task, columnId }) => {
+      setColumns((prev) =>
+        prev.map((col) => {
           if (col.id === columnId) {
-            if (col.tasks.some(t => t.id === task.id)) return col;
+            if (col.tasks.some((t) => t.id === task.id)) return col;
             return { ...col, tasks: [...col.tasks, task] };
           }
           return col;
         })
       );
-    });
+    };
 
-    socket.on('task_updated', (updatedTask) => {
-      setColumns(prevColumns =>
-        prevColumns.map(col => ({
+    const handleTaskUpdated = (updatedTask) => {
+      setColumns((prev) => {
+        const currentCol = prev.find((c) => c.tasks.some((t) => t.id === updatedTask.id));
+        if (currentCol && updatedTask.columnId && currentCol.id !== updatedTask.columnId) {
+          let moved = null;
+          const without = prev.map((c) => {
+            if (c.id === currentCol.id) {
+              const rest = c.tasks.filter((t) => {
+                if (t.id === updatedTask.id) {
+                  moved = { ...t, ...updatedTask };
+                  return false;
+                }
+                return true;
+              });
+              return { ...c, tasks: rest };
+            }
+            return c;
+          });
+          if (!moved) return prev;
+          return without.map((c) =>
+            c.id === updatedTask.columnId ? { ...c, tasks: [...c.tasks, moved] } : c
+          );
+        }
+        return prev.map((col) => ({
           ...col,
-          tasks: col.tasks.map(t => t.id === updatedTask.id ? { ...t, ...updatedTask } : t)
-        }))
-      );
-    });
+          tasks: col.tasks.map((t) => (t.id === updatedTask.id ? { ...t, ...updatedTask } : t)),
+        }));
+      });
+    };
 
-    socket.on('task_deleted', ({ taskId, columnId }) => {
-      setColumns(prevColumns =>
-        prevColumns.map(col =>
+    const handleTaskDeleted = ({ taskId, columnId }) => {
+      setColumns((prev) =>
+        prev.map((col) =>
           col.id === columnId
-            ? { ...col, tasks: col.tasks.filter(t => t.id !== taskId) }
+            ? { ...col, tasks: col.tasks.filter((t) => t.id !== taskId) }
             : col
         )
       );
-    });
+      if (activeTaskId === taskId) setActiveTaskId(null);
+    };
 
-    socket.on('column_created', (newCol) => {
-      setColumns(prev => [...prev, { ...newCol, tasks: [] }]);
-    });
+    const handleColumnCreated = (newCol) => {
+      setColumns((prev) => {
+        if (prev.some((c) => c.id === newCol.id)) return prev;
+        return [...prev, { ...newCol, tasks: [] }];
+      });
+    };
+
+    const handleSubtaskUpdated = ({ taskId, subtasks }) => {
+      setColumns((prev) =>
+        prev.map((col) => ({
+          ...col,
+          tasks: col.tasks.map((t) => (t.id === taskId ? { ...t, subtasks } : t)),
+        }))
+      );
+    };
+
+    const handleSprintCreated = (sprint) => {
+      setSprints((prev) => (prev.some((s) => s.id === sprint.id) ? prev : [sprint, ...prev]));
+    };
+
+    const handleSprintUpdated = (sprint) => {
+      setSprints((prev) => prev.map((s) => (s.id === sprint.id ? sprint : s)));
+    };
+
+    const handleSprintDeleted = ({ sprintId }) => {
+      setSprints((prev) => prev.filter((s) => s.id !== sprintId));
+    };
+
+    const handleLabelCreated = (label) => {
+      setLabels((prev) => (prev.some((l) => l.id === label.id) ? prev : [...prev, label]));
+    };
+
+    const handleLabelDeleted = ({ labelId }) => {
+      setLabels((prev) => prev.filter((l) => l.id !== labelId));
+    };
+
+    socket.on('task_moved', handleTaskMoved);
+    socket.on('task_created', handleTaskCreated);
+    socket.on('task_updated', handleTaskUpdated);
+    socket.on('task_deleted', handleTaskDeleted);
+    socket.on('column_created', handleColumnCreated);
+    socket.on('subtask_updated', handleSubtaskUpdated);
+    socket.on('sprint_created', handleSprintCreated);
+    socket.on('sprint_updated', handleSprintUpdated);
+    socket.on('sprint_deleted', handleSprintDeleted);
+    socket.on('label_created', handleLabelCreated);
+    socket.on('label_deleted', handleLabelDeleted);
 
     return () => {
-      socket.off('task_moved');
-      socket.off('task_created');
-      socket.off('task_updated');
-      socket.off('task_deleted');
-      socket.off('column_created');
+      socket.off('task_moved', handleTaskMoved);
+      socket.off('task_created', handleTaskCreated);
+      socket.off('task_updated', handleTaskUpdated);
+      socket.off('task_deleted', handleTaskDeleted);
+      socket.off('column_created', handleColumnCreated);
+      socket.off('subtask_updated', handleSubtaskUpdated);
+      socket.off('sprint_created', handleSprintCreated);
+      socket.off('sprint_updated', handleSprintUpdated);
+      socket.off('sprint_deleted', handleSprintDeleted);
+      socket.off('label_created', handleLabelCreated);
+      socket.off('label_deleted', handleLabelDeleted);
     };
-  }, [socket, currentProject?.id]);
+  }, [socket, currentProject?.id, activeTaskId]);
 
   // Drag and Drop Handler
   const handleDragEnd = async (result) => {
     const { source, destination, draggableId } = result;
     if (!destination) return;
+    if (source.droppableId === destination.droppableId && source.index === destination.index) return;
 
-    if (
-      source.droppableId === destination.droppableId &&
-      source.index === destination.index
-    ) {
-      return;
-    }
-
-    const sourceCol = columns.find(c => c.id === source.droppableId);
-    const destCol = columns.find(c => c.id === destination.droppableId);
-
+    const sourceCol = columns.find((c) => c.id === source.droppableId);
+    const destCol = columns.find((c) => c.id === destination.droppableId);
     if (!sourceCol || !destCol) return;
 
     if (source.droppableId === destination.droppableId) {
@@ -213,10 +300,9 @@ export default function App() {
       const [movedItem] = reorderedTasks.splice(source.index, 1);
       reorderedTasks.splice(destination.index, 0, movedItem);
 
-      const newColumns = columns.map(c =>
-        c.id === sourceCol.id ? { ...c, tasks: reorderedTasks } : c
+      setColumns(
+        columns.map((c) => (c.id === sourceCol.id ? { ...c, tasks: reorderedTasks } : c))
       );
-      setColumns(newColumns);
 
       try {
         await api.post('/tasks/move', {
@@ -224,10 +310,11 @@ export default function App() {
           sourceColumnId: source.droppableId,
           targetColumnId: destination.droppableId,
           newOrder: destination.index,
-          orderedTaskIds: reorderedTasks.map(t => t.id)
+          orderedTaskIds: reorderedTasks.map((t) => t.id),
         });
       } catch (err) {
         console.error(err);
+        addToast('Failed to reorder task.', 'error');
       }
       return;
     }
@@ -238,12 +325,13 @@ export default function App() {
     const updatedMovedItem = { ...movedItem, columnId: destCol.id };
     destTasks.splice(destination.index, 0, updatedMovedItem);
 
-    const newColumns = columns.map(c => {
-      if (c.id === sourceCol.id) return { ...c, tasks: sourceTasks };
-      if (c.id === destCol.id) return { ...c, tasks: destTasks };
-      return c;
-    });
-    setColumns(newColumns);
+    setColumns(
+      columns.map((c) => {
+        if (c.id === sourceCol.id) return { ...c, tasks: sourceTasks };
+        if (c.id === destCol.id) return { ...c, tasks: destTasks };
+        return c;
+      })
+    );
 
     try {
       await api.post('/tasks/move', {
@@ -251,109 +339,143 @@ export default function App() {
         sourceColumnId: source.droppableId,
         targetColumnId: destination.droppableId,
         newOrder: destination.index,
-        orderedTaskIds: destTasks.map(t => t.id)
+        orderedTaskIds: destTasks.map((t) => t.id),
       });
     } catch (err) {
       console.error(err);
+      addToast('Failed to move task.', 'error');
     }
   };
 
   const handleTaskCreated = (newTask, columnId) => {
-    setColumns(prev =>
-      prev.map(c =>
-        c.id === columnId ? { ...c, tasks: [...c.tasks, newTask] } : c
-      )
+    setColumns((prev) =>
+      prev.map((c) => {
+        if (c.id !== columnId) return c;
+        if (c.tasks.some((t) => t.id === newTask.id)) return c;
+        return { ...c, tasks: [...c.tasks, newTask] };
+      })
     );
   };
 
   const handleTaskUpdated = (updatedTask) => {
-    setColumns(prev =>
-      prev.map(c => ({
+    setColumns((prev) => {
+      const currentCol = prev.find((c) => c.tasks.some((t) => t.id === updatedTask.id));
+      if (currentCol && updatedTask.columnId && currentCol.id !== updatedTask.columnId) {
+        let moved = null;
+        const without = prev.map((c) => {
+          if (c.id === currentCol.id) {
+            const rest = c.tasks.filter((t) => {
+              if (t.id === updatedTask.id) {
+                moved = { ...t, ...updatedTask };
+                return false;
+              }
+              return true;
+            });
+            return { ...c, tasks: rest };
+          }
+          return c;
+        });
+        if (!moved) return prev;
+        return without.map((c) =>
+          c.id === updatedTask.columnId ? { ...c, tasks: [...c.tasks, moved] } : c
+        );
+      }
+      return prev.map((c) => ({
         ...c,
-        tasks: c.tasks.map(t => t.id === updatedTask.id ? { ...t, ...updatedTask } : t)
-      }))
-    );
+        tasks: c.tasks.map((t) => (t.id === updatedTask.id ? { ...t, ...updatedTask } : t)),
+      }));
+    });
   };
 
   const handleTaskDeleted = (taskId) => {
-    setColumns(prev =>
-      prev.map(c => ({
+    setColumns((prev) =>
+      prev.map((c) => ({
         ...c,
-        tasks: c.tasks.filter(t => t.id !== taskId)
+        tasks: c.tasks.filter((t) => t.id !== taskId),
       }))
     );
   };
 
-  const handleAddColumn = async () => {
-    const name = window.prompt('Enter new column title:');
-    if (!name || !name.trim()) return;
-
+  const handleAddColumn = async (name) => {
     try {
       const res = await api.post('/columns', {
         projectId: currentProject.id,
-        name: name.trim()
+        name,
       });
-      setColumns(prev => [...prev, { ...res.data.column, tasks: [] }]);
+      setColumns((prev) => {
+        if (prev.some((c) => c.id === res.data.column.id)) return prev;
+        return [...prev, { ...res.data.column, tasks: [] }];
+      });
+      addToast(`Column "${name}" added.`, 'success');
     } catch (e) {
       console.error(e);
+      addToast('Failed to add column.', 'error');
     }
   };
 
   const handleAddMember = async (userId) => {
     try {
       const res = await api.post(`/projects/${currentProject.id}/members`, { userId });
-      setCurrentProject(prev => ({
+      setCurrentProject((prev) => ({
         ...prev,
-        members: [...prev.members, res.data.member]
+        members: [...(prev.members || []), res.data.member],
       }));
-      alert('Member successfully added to project!');
+      addToast('Member added to project.', 'success');
     } catch (e) {
       console.error(e);
+      addToast('Failed to add member.', 'error');
     }
   };
 
-  // Filtered tasks computation
   const allFlattenedTasks = useMemo(() => {
-    return columns.flatMap(c => c.tasks || []);
+    return columns.flatMap((c) => c.tasks || []);
   }, [columns]);
 
-  const filteredTasks = useMemo(() => {
-    return allFlattenedTasks.filter(t => {
-      const matchesSearch = !searchQuery || 
-        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        `${currentProject?.key}-${t.taskNumber}`.toLowerCase().includes(searchQuery.toLowerCase());
-      
-      const matchesPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
+  const taskMatchesFilters = (t) => {
+    const matchesSearch =
+      !searchQuery ||
+      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      `${currentProject?.key}-${t.taskNumber}`.toLowerCase().includes(searchQuery.toLowerCase());
 
-      return matchesSearch && matchesPriority;
-    });
-  }, [allFlattenedTasks, searchQuery, priorityFilter, currentProject?.key]);
+    const matchesPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
 
-  // Filtered columns for Kanban view
-  const filteredColumns = useMemo(() => {
-    return columns.map(c => ({
-      ...c,
-      tasks: (c.tasks || []).filter(t => {
-        const matchesSearch = !searchQuery || 
-          t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          `${currentProject?.key}-${t.taskNumber}`.toLowerCase().includes(searchQuery.toLowerCase());
-        
-        const matchesPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
+    const matchesSprint =
+      sprintFilter === 'ALL' ||
+      (sprintFilter === 'BACKLOG' ? !t.sprintId : t.sprintId === sprintFilter);
 
-        return matchesSearch && matchesPriority;
-      })
-    }));
-  }, [columns, searchQuery, priorityFilter, currentProject?.key]);
+    const matchesLabel =
+      labelFilter === 'ALL' ||
+      (t.labels || []).some((tl) => (tl.labelId || tl.label?.id) === labelFilter);
 
-  // Project Progress stats
-  const totalTasksCount = allFlattenedTasks.length;
-  const doneTasksCount = columns.find(c => c.name.toLowerCase() === 'done')?.tasks?.length || 0;
+    return matchesSearch && matchesPriority && matchesSprint && matchesLabel;
+  };
+
+  const filteredTasks = useMemo(
+    () => allFlattenedTasks.filter(taskMatchesFilters),
+    [allFlattenedTasks, searchQuery, priorityFilter, sprintFilter, labelFilter, currentProject?.key]
+  );
+
+  const filteredColumns = useMemo(
+    () =>
+      columns.map((c) => ({
+        ...c,
+        tasks: (c.tasks || []).filter(taskMatchesFilters),
+      })),
+    [columns, searchQuery, priorityFilter, sprintFilter, labelFilter, currentProject?.key]
+  );
+
+  const totalTasksCount = filteredTasks.length;
+  const doneColIds = useMemo(
+    () => new Set(columns.filter((c) => c.name.toLowerCase() === 'done').map((c) => c.id)),
+    [columns]
+  );
+  const doneTasksCount = filteredTasks.filter((t) => doneColIds.has(t.columnId)).length;
   const progressPercent = totalTasksCount > 0 ? Math.round((doneTasksCount / totalTasksCount) * 100) : 0;
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
+        <Loader2 className="w-6 h-6 text-signal animate-spin" />
       </div>
     );
   }
@@ -362,12 +484,22 @@ export default function App() {
     return <AuthPage />;
   }
 
+  const navTabs = [
+    { id: 'board', label: 'Board', icon: Kanban },
+    { id: 'list', label: 'List', icon: List },
+    { id: 'matrix', label: 'Matrix', icon: Grid2X2 },
+    { id: 'analytics', label: 'Insights', icon: BarChart3 },
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans select-none">
-      {/* 1. Primary Top Navigation */}
+    <div className="h-screen bg-canvas text-ink-primary flex flex-col overflow-hidden">
+      {/* 1. Top Command Bar */}
       <Navbar
         projects={projects}
         currentProject={currentProject}
+        sprints={sprints}
+        sprintFilter={sprintFilter}
+        onSelectSprintFilter={setSprintFilter}
         onSelectProject={selectProject}
         onOpenCreateProject={() => setCreateProjectModalOpen(true)}
         onOpenCreateTask={(colId) => {
@@ -375,80 +507,85 @@ export default function App() {
           setCreateTaskModalOpen(true);
         }}
         onOpenAiCopilot={() => setAiCopilotModalOpen(true)}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         allUsers={allUsers}
         onAddMember={handleAddMember}
       />
 
-      {/* 2. Workspace Subheader Toolbar */}
-      <div className="border-b border-slate-200 bg-white px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-14 z-20 shadow-xs">
-        {/* Left: View Mode Toggle */}
-        <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-          <button
-            onClick={() => setViewMode('board')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              viewMode === 'board'
-                ? 'bg-white text-indigo-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Kanban className="w-3.5 h-3.5" />
-            <span>Board</span>
-          </button>
-          <button
-            onClick={() => setViewMode('list')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              viewMode === 'list'
-                ? 'bg-white text-indigo-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <List className="w-3.5 h-3.5" />
-            <span>List</span>
-          </button>
-          <button
-            onClick={() => setViewMode('analytics')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              viewMode === 'analytics'
-                ? 'bg-white text-indigo-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>Insights</span>
-          </button>
-
-          <div className="h-4 w-px bg-slate-300 mx-1" />
-
-          {/* Quick AI Sprint Briefing Action */}
-          <button
-            onClick={() => setAiCopilotModalOpen(true)}
-            className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/80 transition"
-            title="Open AI Sprint Intelligence"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-600 animate-pulse" />
-            <span>AI Copilot</span>
-          </button>
+      {/* 2. Sub-Toolbar (44px) */}
+      <div className="min-h-[44px] border-b border-hairline bg-surface px-4 lg:px-6 flex flex-wrap items-center justify-between gap-3 py-1.5 shrink-0">
+        {/* View Switcher */}
+        <div className="flex items-center gap-1" role="tablist" aria-label="Workspace views">
+          {navTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = viewMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setViewMode(tab.id)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold border-b-2 transition-colors ${
+                  active
+                    ? 'border-signal text-ink-primary'
+                    : 'border-transparent text-ink-muted hover:text-ink-primary'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Center: Search & Filter Controls */}
-        <div className="flex items-center space-x-2.5 flex-1 max-w-md">
-          {/* Search Box */}
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        {/* Filters */}
+        <div className="flex flex-wrap items-center gap-2 flex-1 justify-end max-w-3xl">
+          <div className="relative w-44 sm:w-56">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search tasks..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 outline-none transition"
+              placeholder="Filter tasks..."
+              className="w-full bg-canvas border border-hairline rounded pl-8 pr-2.5 py-1 text-xs text-ink-primary placeholder:text-ink-muted focus:bg-surface focus:border-ink-primary outline-none transition-colors"
             />
           </div>
 
-          {/* Priority Filter */}
           <select
+            aria-label="Filter by cycle"
+            value={sprintFilter}
+            onChange={(e) => setSprintFilter(e.target.value)}
+            className="bg-canvas border border-hairline rounded px-2 py-1 text-xs font-medium text-ink-primary focus:border-ink-primary outline-none"
+          >
+            <option value="ALL">All Cycles</option>
+            <option value="BACKLOG">Backlog (No Cycle)</option>
+            {sprints.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by label"
+            value={labelFilter}
+            onChange={(e) => setLabelFilter(e.target.value)}
+            className="bg-canvas border border-hairline rounded px-2 py-1 text-xs font-medium text-ink-primary focus:border-ink-primary outline-none"
+          >
+            <option value="ALL">All Labels</option>
+            {labels.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by priority"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:bg-white focus:border-indigo-600 outline-none cursor-pointer"
+            className="bg-canvas border border-hairline rounded px-2 py-1 text-xs font-medium text-ink-primary focus:border-ink-primary outline-none"
           >
             <option value="ALL">All Priorities</option>
             <option value="URGENT">Urgent</option>
@@ -456,124 +593,122 @@ export default function App() {
             <option value="MEDIUM">Medium</option>
             <option value="LOW">Low</option>
           </select>
-        </div>
 
-        {/* Right: Progress Meter */}
-        <div className="hidden lg:flex items-center space-x-3 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-          <div className="flex flex-col text-right">
-            <span className="text-[11px] font-bold text-slate-900">
-              {doneTasksCount} / {totalTasksCount} completed
+          {/* Tabular Progress */}
+          <div className="hidden xl:flex items-center gap-2.5 pl-2 border-l border-hairline">
+            <span className="font-mono text-[11px] font-semibold text-ink-secondary tabular-nums">
+              {doneTasksCount}/{totalTasksCount} ({progressPercent}%)
             </span>
-            <span className="text-[10px] text-indigo-700 font-semibold">{progressPercent}% progress</span>
-          </div>
-          <div className="w-20 h-2 bg-slate-200 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-indigo-600 transition-all duration-300 rounded-full"
-              style={{ width: `${progressPercent}%` }}
-            />
+            <div className="w-16 h-1.5 bg-subtle rounded-full overflow-hidden">
+              <div
+                className="h-full bg-status-done transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 3. Main Viewport Container */}
-      <main className="flex-1 flex overflow-hidden">
-        {loadingBoard ? (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="w-8 h-8 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
-          </div>
-        ) : viewMode === 'board' ? (
-          <KanbanBoard
-            columns={filteredColumns}
+      {/* 3. Main Workspace + Split-Pane Inspector */}
+      <main className="flex-1 flex min-h-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+          {loadingBoard ? (
+            <div className="flex-1 flex items-center justify-center">
+              <Loader2 className="w-6 h-6 text-signal animate-spin" />
+            </div>
+          ) : viewMode === 'board' ? (
+            <KanbanBoard
+              columns={filteredColumns}
+              projectKey={currentProject?.key || 'PRJ'}
+              activeTaskId={activeTaskId}
+              onDragEnd={handleDragEnd}
+              onTaskClick={(task) => setActiveTaskId(task.id)}
+              onOpenCreateTask={(colId) => {
+                setTargetColumnId(colId);
+                setCreateTaskModalOpen(true);
+              }}
+              onAddColumn={handleAddColumn}
+            />
+          ) : viewMode === 'list' ? (
+            <ListView
+              tasks={filteredTasks}
+              columns={columns}
+              projectKey={currentProject?.key || 'PRJ'}
+              activeTaskId={activeTaskId}
+              onTaskClick={(task) => setActiveTaskId(task.id)}
+              onOpenCreateTask={() => setCreateTaskModalOpen(true)}
+            />
+          ) : viewMode === 'matrix' ? (
+            <MatrixView
+              tasks={filteredTasks}
+              columns={columns}
+              allUsers={allUsers}
+              projectKey={currentProject?.key || 'PRJ'}
+              activeTaskId={activeTaskId}
+              onTaskClick={(task) => setActiveTaskId(task.id)}
+            />
+          ) : (
+            <InsightsView
+              projectId={currentProject?.id}
+              projectKey={currentProject?.key || 'PRJ'}
+              columns={columns}
+              allTasks={allFlattenedTasks}
+              sprints={sprints}
+              labels={labels}
+              onSprintCreated={(s) =>
+                setSprints((prev) => (prev.some((x) => x.id === s.id) ? prev : [s, ...prev]))
+              }
+              onSprintUpdated={(s) =>
+                setSprints((prev) => prev.map((x) => (x.id === s.id ? s : x)))
+              }
+              onLabelCreated={(l) =>
+                setLabels((prev) => (prev.some((x) => x.id === l.id) ? prev : [...prev, l]))
+              }
+              onLabelDeleted={(labelId) =>
+                setLabels((prev) => prev.filter((l) => l.id !== labelId))
+              }
+              onTaskClick={(task) => setActiveTaskId(task.id)}
+            />
+          )}
+        </div>
+
+        {/* Split-Pane Task Inspector Drawer */}
+        {activeTaskId && (
+          <TaskInspectorDrawer
+            taskId={activeTaskId}
+            projectId={currentProject?.id}
             projectKey={currentProject?.key || 'PRJ'}
-            onDragEnd={handleDragEnd}
-            onTaskClick={(task) => setActiveTaskId(task.id)}
-            onOpenCreateTask={(colId) => {
-              setTargetColumnId(colId);
-              setCreateTaskModalOpen(true);
-            }}
-            onAddColumn={handleAddColumn}
-          />
-        ) : viewMode === 'list' ? (
-          <ListView
-            tasks={filteredTasks}
             columns={columns}
-            projectKey={currentProject?.key || 'PRJ'}
-            onTaskClick={(task) => setActiveTaskId(task.id)}
-            onOpenCreateTask={() => setCreateTaskModalOpen(true)}
+            sprints={sprints}
+            projectLabels={labels}
+            allUsers={allUsers}
+            onClose={() => setActiveTaskId(null)}
+            onTaskUpdated={handleTaskUpdated}
+            onTaskDeleted={handleTaskDeleted}
+            onLabelCreated={(l) =>
+              setLabels((prev) => (prev.some((x) => x.id === l.id) ? prev : [...prev, l]))
+            }
           />
-        ) : (
-          /* Analytics & Insights View */
-          <div className="flex-1 p-8 overflow-y-auto max-w-6xl mx-auto w-full space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="bg-white border border-slate-200 p-5 rounded-2xl shadow-card">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Total Velocity</span>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                </div>
-                <div className="text-2xl font-black text-slate-900">{totalTasksCount} Tasks</div>
-                <div className="text-xs text-slate-500 mt-1">{doneTasksCount} marked complete</div>
-              </div>
-
-              <div className="bg-white border border-slate-200 p-5 rounded-2xl shadow-card">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Active Columns</span>
-                  <Clock className="w-4 h-4 text-indigo-600" />
-                </div>
-                <div className="text-2xl font-black text-slate-900">{columns.length} Columns</div>
-                <div className="text-xs text-slate-500 mt-1">Full workflow lifecycle</div>
-              </div>
-
-              <div className="bg-white border border-slate-200 p-5 rounded-2xl shadow-card">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Urgent Blockers</span>
-                  <AlertTriangle className="w-4 h-4 text-rose-500" />
-                </div>
-                <div className="text-2xl font-black text-rose-600">
-                  {allFlattenedTasks.filter(t => t.priority === 'URGENT').length} Urgent
-                </div>
-                <div className="text-xs text-slate-500 mt-1">Requires immediate attention</div>
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-card">
-              <h3 className="text-sm font-bold text-slate-900 mb-4">Task Distribution by Column</h3>
-              <div className="space-y-3">
-                {columns.map(col => {
-                  const count = col.tasks?.length || 0;
-                  const pct = totalTasksCount > 0 ? Math.round((count / totalTasksCount) * 100) : 0;
-                  return (
-                    <div key={col.id} className="space-y-1">
-                      <div className="flex justify-between text-xs font-semibold">
-                        <span className="text-slate-900">{col.name}</span>
-                        <span className="text-slate-500">{count} tasks ({pct}%)</span>
-                      </div>
-                      <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-indigo-600 rounded-full transition-all duration-300"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
         )}
       </main>
 
-      {/* Slide-over Task Details Modal */}
-      {activeTaskId && (
-        <TaskModal
-          taskId={activeTaskId}
-          projectKey={currentProject?.key || 'PRJ'}
-          columns={columns}
-          allUsers={allUsers}
-          onClose={() => setActiveTaskId(null)}
-          onTaskUpdated={handleTaskUpdated}
-          onTaskDeleted={handleTaskDeleted}
-        />
-      )}
+      {/* Command Palette */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        tasks={allFlattenedTasks}
+        projects={projects}
+        currentProject={currentProject}
+        onSelectTask={(id) => setActiveTaskId(id)}
+        onSelectView={(v) => setViewMode(v)}
+        onSelectProject={selectProject}
+        onOpenCreateTask={(colId) => {
+          setTargetColumnId(colId);
+          setCreateTaskModalOpen(true);
+        }}
+        onOpenAiCopilot={() => setAiCopilotModalOpen(true)}
+        onSetPriorityFilter={setPriorityFilter}
+      />
 
       {/* Create Task Modal */}
       {createTaskModalOpen && (
@@ -581,25 +716,27 @@ export default function App() {
           projectId={currentProject?.id}
           columnId={targetColumnId}
           columns={columns}
+          sprints={sprints}
+          projectLabels={labels}
           allUsers={allUsers}
           onClose={() => setCreateTaskModalOpen(false)}
           onTaskCreated={handleTaskCreated}
         />
       )}
 
-      {/* Create Group Project Modal */}
+      {/* Create Project Modal */}
       {createProjectModalOpen && (
         <CreateProjectModal
           allUsers={allUsers}
           onClose={() => setCreateProjectModalOpen(false)}
           onProjectCreated={(newProject) => {
-            setProjects(prev => [newProject, ...prev]);
+            setProjects((prev) => [newProject, ...prev]);
             selectProject(newProject);
           }}
         />
       )}
 
-      {/* AI Copilot & Sprint Intelligence Modal */}
+      {/* AI Copilot Modal */}
       {aiCopilotModalOpen && (
         <AiCopilotModal
           currentProject={currentProject}
@@ -607,13 +744,14 @@ export default function App() {
           allUsers={allUsers}
           onClose={() => setAiCopilotModalOpen(false)}
           onTasksBatchCreated={(newItems) => {
-            // Update columns state with all newly created tasks
-            setColumns(prev => {
+            setColumns((prev) => {
               let updated = [...prev];
               for (const item of newItems) {
-                updated = updated.map(c => 
-                  c.id === item.columnId 
-                    ? { ...c, tasks: [...c.tasks, item.task] } 
+                const task = item.task || item;
+                const colId = item.columnId || task.columnId;
+                updated = updated.map((c) =>
+                  c.id === colId && !c.tasks.some((t) => t.id === task.id)
+                    ? { ...c, tasks: [...c.tasks, task] }
                     : c
                 );
               }

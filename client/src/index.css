@@ -2,26 +2,88 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-canvas: #F7F6F2;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EFECE6;
+  --border-hairline: #E2DFD7;
+  --border-strong: #C8C3B8;
+  --ink-primary: #141413;
+  --ink-secondary: #57554E;
+  --ink-muted: #8C8980;
+  --accent-signal: #E04E2A;
+  --accent-signal-hover: #C83F1D;
+  --accent-signal-tint: #FDF1EE;
+  --status-progress: #1D4ED8;
+  --status-done: #15803D;
+  --status-warn: #B45309;
+}
+
 @layer base {
-  html, body {
-    background-color: #f8fafc !important;
-    color: #0f172a !important;
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
     min-height: 100vh;
+    font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--accent-signal);
+    outline-offset: 2px;
   }
 }
 
-/* Crisp Clean Light Scrollbar */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Architectural Drafting Grid Background (Auth & Empty States) */
+.drafting-grid {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(20, 20, 19, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 20, 19, 0.05) 1px, transparent 1px);
+}
+
+/* Crisp Scrollbar */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: var(--bg-subtle);
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
+  background: var(--border-strong);
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--ink-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,255 +1,354 @@
 import React, { useState } from 'react';
-import { 
-  FolderKanban, 
-  Plus, 
-  Users, 
-  LogOut, 
-  ChevronDown, 
-  Radio,
+import {
+  Plus,
+  Users,
+  LogOut,
+  ChevronDown,
   CheckCircle2,
-  Sparkles
+  Sparkles,
+  Search,
+  Layers,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import NotificationsPopover from './NotificationsPopover';
 
-export default function Navbar({ 
-  projects, 
-  currentProject, 
-  onSelectProject, 
+export default function Navbar({
+  projects,
+  currentProject,
+  sprints,
+  sprintFilter,
+  onSelectSprintFilter,
+  onSelectProject,
   onOpenCreateProject,
   onOpenCreateTask,
   onOpenAiCopilot,
+  onOpenCommandPalette,
   allUsers,
-  onAddMember
+  onAddMember,
 }) {
   const { user, logout } = useAuth();
   const { presence } = useSocket();
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
   const [membersModalOpen, setMembersModalOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  const activeSprint = (sprints || []).find((s) => s.status === 'ACTIVE');
 
   return (
-    <header className="h-14 border-b border-slate-200 bg-white px-6 flex items-center justify-between sticky top-0 z-30 select-none shadow-xs">
-      {/* Left: Brand & Project Switcher */}
-      <div className="flex items-center space-x-4">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shadow-xs">
-            <FolderKanban className="w-4 h-4 text-white" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-bold text-sm tracking-tight text-slate-900 font-sans leading-none">Pulse</span>
-            <span className="text-[10px] text-slate-500 font-medium">Workspace OS</span>
-          </div>
-        </div>
-
-        <div className="h-4 w-px bg-slate-200" />
-
-        {/* Project Selector */}
-        <div className="relative">
-          <button
-            onClick={() => setProjectDropdownOpen(!projectDropdownOpen)}
-            className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition text-xs font-semibold text-slate-800"
-          >
-            <span className="w-2 h-2 rounded-full bg-indigo-600" />
-            <span className="max-w-[180px] truncate">{currentProject?.name || 'Select Project'}</span>
-            <span className="text-indigo-600 font-mono text-[10px] bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
-              {currentProject?.key}
+    <>
+      <header className="h-12 border-b border-hairline bg-surface px-4 lg:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
+        {/* Left: Studio Mark, Project Switcher & Active Cycle Pill */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-7 h-7 rounded bg-ink-primary flex items-center justify-center">
+              <div className="w-3 h-3 border-2 border-surface rounded-[2px]" />
+            </div>
+            <span className="font-bold text-sm tracking-tight text-ink-primary hidden sm:inline">
+              Pulse
             </span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-          </button>
+          </div>
 
-          {projectDropdownOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setProjectDropdownOpen(false)} />
-              <div className="absolute left-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-elevated z-50 py-1.5 overflow-hidden animate-in fade-in duration-150">
-                <div className="px-3.5 py-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-50 border-b border-slate-100">
-                  Your Projects ({projects.length})
-                </div>
-                <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
-                  {projects.map((proj) => (
+          <div className="h-4 w-px bg-hairline shrink-0" />
+
+          {/* Project Selector */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setProjectDropdownOpen(!projectDropdownOpen)}
+              className="flex items-center gap-2 px-2.5 py-1 rounded bg-canvas hover:bg-subtle border border-hairline transition-colors text-xs font-semibold text-ink-primary"
+            >
+              <span className="font-mono text-[10px] font-semibold text-signal bg-signal-tint px-1.5 py-0.5 rounded border border-signal/20">
+                {currentProject?.key || 'PRJ'}
+              </span>
+              <span className="max-w-[140px] sm:max-w-[180px] truncate">
+                {currentProject?.name || 'Select Project'}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+            </button>
+
+            {projectDropdownOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setProjectDropdownOpen(false)} />
+                <div className="absolute left-0 mt-1.5 w-72 bg-surface border border-border-strong rounded-md shadow-popover z-50 py-1 overflow-hidden">
+                  <div className="px-3 py-2 text-[11px] font-semibold text-ink-secondary bg-subtle border-b border-hairline flex items-center justify-between">
+                    <span>Projects</span>
+                    <span className="font-mono text-[10px] text-ink-muted tabular-nums">{projects.length}</span>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto divide-y divide-hairline">
+                    {projects.map((proj) => (
+                      <button
+                        type="button"
+                        key={proj.id}
+                        onClick={() => {
+                          onSelectProject(proj);
+                          setProjectDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 flex items-center justify-between text-xs hover:bg-canvas transition-colors ${
+                          proj.id === currentProject?.id
+                            ? 'text-ink-primary font-semibold bg-signal-tint/40'
+                            : 'text-ink-secondary'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <span className="font-mono text-[10px] text-ink-muted">[{proj.key}]</span>
+                          <span className="truncate">{proj.name}</span>
+                        </div>
+                        {proj.id === currentProject?.id && (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-signal shrink-0" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="border-t border-hairline p-1.5 bg-canvas">
                     <button
-                      key={proj.id}
+                      type="button"
                       onClick={() => {
-                        onSelectProject(proj);
                         setProjectDropdownOpen(false);
+                        onOpenCreateProject();
                       }}
-                      className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between text-xs hover:bg-slate-50 transition ${
-                        proj.id === currentProject?.id ? 'text-indigo-600 font-bold bg-indigo-50/50' : 'text-slate-800'
-                      }`}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-xs font-semibold text-signal hover:bg-signal-tint transition-colors"
                     >
-                      <div className="flex items-center space-x-2 truncate">
-                        <span className="font-mono text-[10px] text-slate-400">[{proj.key}]</span>
-                        <span className="truncate">{proj.name}</span>
-                      </div>
-                      {proj.id === currentProject?.id && <CheckCircle2 className="w-4 h-4 text-indigo-600" />}
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>New project</span>
                     </button>
-                  ))}
+                  </div>
                 </div>
-                <div className="border-t border-slate-100 mt-1 pt-1 px-1.5">
-                  <button
-                    onClick={() => {
-                      setProjectDropdownOpen(false);
-                      onOpenCreateProject();
-                    }}
-                    className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-indigo-600 hover:bg-indigo-50 transition"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Create new project</span>
-                  </button>
-                </div>
-              </div>
-            </>
+              </>
+            )}
+          </div>
+
+          {/* Active Cycle Pill */}
+          {activeSprint && (
+            <button
+              type="button"
+              onClick={() =>
+                onSelectSprintFilter(sprintFilter === activeSprint.id ? 'ALL' : activeSprint.id)
+              }
+              title={
+                sprintFilter === activeSprint.id
+                  ? 'Showing active cycle (click to show all)'
+                  : 'Click to filter by active cycle'
+              }
+              className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-medium transition-colors ${
+                sprintFilter === activeSprint.id
+                  ? 'bg-signal-tint border-signal/30 text-signal font-semibold'
+                  : 'bg-canvas border-hairline text-ink-secondary hover:border-border-strong'
+              }`}
+            >
+              <Layers className="w-3 h-3" />
+              <span className="max-w-[160px] truncate">{activeSprint.name}</span>
+            </button>
           )}
         </div>
-      </div>
 
-      {/* Center: Live Presence */}
-      <div className="hidden md:flex items-center space-x-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200">
-        <Radio className="w-3 h-3 text-emerald-600 animate-pulse" />
-        <span className="text-[11px] text-slate-600 font-medium">Viewing board:</span>
-        <div className="flex items-center -space-x-1.5">
-          {presence.length > 0 ? (
-            presence.map((peer, i) => (
-              <img
-                key={peer.userId || i}
-                src={peer.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${peer.name}`}
-                alt={peer.name}
-                title={`${peer.name} is online on this board`}
-                className="w-5 h-5 rounded-full ring-2 ring-white object-cover shadow-xs"
-              />
-            ))
-          ) : (
-            <span className="text-[11px] text-slate-500">Just you</span>
-          )}
-        </div>
-      </div>
-
-      {/* Right: Actions, AI Copilot, Notifications & Profile */}
-      <div className="flex items-center space-x-2.5">
-        {/* Prominent AI Copilot Button */}
-        <button
-          onClick={onOpenAiCopilot}
-          className="flex items-center space-x-1.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:opacity-95 active:scale-95 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition shadow-xs"
-          title="Open AI Copilot & Sprint Generator"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-          <span>AI Copilot</span>
-        </button>
-
-        {/* New Task Button */}
-        <button
-          onClick={onOpenCreateTask}
-          className="flex items-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition shadow-xs"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>New Task</span>
-          <kbd className="hidden sm:inline-block ml-1 text-[10px] bg-white/20 text-white px-1.5 py-0.2 rounded font-mono">C</kbd>
-        </button>
-
-        {/* Project Members Modal Trigger */}
-        <button
-          onClick={() => setMembersModalOpen(true)}
-          className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
-          title="Project Members & Leadership"
-        >
-          <Users className="w-4 h-4" />
-        </button>
-
-        {/* Notification Center Popover */}
-        <NotificationsPopover />
-
-        <div className="h-4 w-px bg-slate-200" />
-
-        {/* User Info & Logout */}
-        <div className="flex items-center space-x-2.5">
-          <img
-            src={user?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name}`}
-            alt={user?.name}
-            className="w-7 h-7 rounded-full object-cover ring-2 ring-slate-200"
-          />
-          <span className="hidden sm:inline-block text-xs font-semibold text-slate-800 max-w-[110px] truncate">
-            {user?.name}
-          </span>
+        {/* Center: Command Palette Trigger & Live Presence */}
+        <div className="flex items-center gap-3 flex-1 justify-center max-w-md">
           <button
-            onClick={logout}
-            title="Log out"
-            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="w-full max-w-xs flex items-center justify-between gap-2 px-3 py-1.5 rounded bg-canvas hover:bg-subtle border border-hairline hover:border-border-strong text-xs text-ink-muted transition-colors"
           >
-            <LogOut className="w-4 h-4" />
+            <span className="flex items-center gap-2 truncate">
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Search tasks, jump, or run actions...</span>
+            </span>
+            <kbd className="hidden sm:inline-block font-mono text-[10px] bg-surface border border-hairline text-ink-secondary px-1.5 py-0.2 rounded shrink-0">
+              ⌘K
+            </kbd>
           </button>
-        </div>
-      </div>
 
-      {/* Members Modal */}
+          {/* Live Presence */}
+          <div
+            className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded bg-canvas border border-hairline shrink-0"
+            title={
+              presence.length > 0
+                ? `Online: ${presence.map((p) => p.name).join(', ')}`
+                : 'Only you on this board'
+            }
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-status-done" />
+            <div className="flex items-center -space-x-1.5">
+              {presence.length > 0 ? (
+                presence.slice(0, 4).map((peer, i) => (
+                  <img
+                    key={peer.userId || i}
+                    src={peer.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${peer.name}`}
+                    alt={peer.name}
+                    className="w-5 h-5 rounded-full ring-1 ring-surface object-cover"
+                  />
+                ))
+              ) : (
+                <span className="font-mono text-[10px] text-ink-muted px-0.5 tabular-nums">1</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: AI Copilot, New Task, Team, Notifications, User */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenAiCopilot}
+            className="flex items-center gap-1.5 bg-surface hover:bg-subtle border border-border-strong active:scale-[0.98] text-ink-primary px-2.5 py-1.5 rounded text-xs font-semibold transition-colors transition-transform duration-150"
+            title="Open AI Copilot"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-signal" />
+            <span className="hidden sm:inline">AI Copilot</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenCreateTask(null)}
+            className="flex items-center gap-1.5 bg-signal hover:bg-signal-hover active:scale-[0.98] text-white px-3 py-1.5 rounded text-xs font-semibold transition-colors transition-transform duration-150"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">New Task</span>
+            <kbd className="hidden md:inline-block font-mono text-[10px] bg-white/20 text-white px-1 rounded">
+              C
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMembersModalOpen(true)}
+            aria-label="Project members"
+            className="w-10 h-10 flex items-center justify-center text-ink-secondary hover:text-ink-primary hover:bg-subtle rounded transition-colors"
+            title="Project members"
+          >
+            <Users className="w-4 h-4" />
+          </button>
+
+          <NotificationsPopover />
+
+          {/* User Avatar Menu */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setUserMenuOpen(!userMenuOpen)}
+              aria-label="User menu"
+              className="w-10 h-10 flex items-center justify-center rounded hover:bg-subtle transition-colors"
+              title={`${user?.name} (${user?.email})`}
+            >
+              <img
+                src={user?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name}`}
+                alt={user?.name}
+                className="w-6 h-6 rounded-full border border-border-strong object-cover"
+              />
+            </button>
+
+            {userMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setUserMenuOpen(false)} />
+                <div className="absolute right-0 mt-1.5 w-56 bg-surface border border-border-strong rounded-md shadow-popover z-50 overflow-hidden">
+                  <div className="px-3.5 py-2.5 border-b border-hairline bg-subtle">
+                    <div className="text-xs font-semibold text-ink-primary truncate">{user?.name}</div>
+                    <div className="font-mono text-[10px] text-ink-muted truncate">{user?.email}</div>
+                  </div>
+                  <div className="p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        logout();
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded text-xs font-medium text-signal hover:bg-signal-tint transition-colors"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign out</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Project Members Modal */}
       {membersModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 shadow-elevated animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="fixed inset-0 bg-ink-primary/30 z-50 flex items-center justify-center p-4">
+          <div className="bg-surface border border-border-strong rounded-md w-full max-w-md shadow-popover overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-hairline bg-subtle flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Project Collaborators & Executives</h3>
-                <p className="text-[11px] text-slate-500">{currentProject?.members?.length || 0} members collaborating in {currentProject?.name}</p>
+                <h3 className="text-sm font-semibold text-ink-primary">Project Members</h3>
+                <p className="text-[11px] text-ink-secondary">{currentProject?.name}</p>
               </div>
               <button
+                type="button"
                 onClick={() => setMembersModalOpen(false)}
-                className="text-xs text-slate-500 hover:text-slate-800 font-semibold"
+                aria-label="Close members dialog"
+                className="p-1.5 text-ink-muted hover:text-ink-primary rounded transition-colors"
               >
-                Close
+                <X className="w-4 h-4" />
               </button>
             </div>
-            
-            <div className="mt-4">
-              <div className="space-y-2 max-h-72 overflow-y-auto mb-4 pr-1">
-                {currentProject?.members?.map((m) => (
-                  <div key={m.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100/60 transition">
-                    <div className="flex items-center space-x-3">
-                      <img
-                        src={m.user.avatarUrl}
-                        alt={m.user.name}
-                        className="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow-xs"
-                      />
-                      <div>
-                        <div className="text-xs font-bold text-slate-900">{m.user.name}</div>
-                        <div className="text-[11px] text-slate-500">{m.user.email}</div>
+
+            <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div>
+                <div className="text-[11px] font-semibold text-ink-secondary mb-2">
+                  Current members ({currentProject?.members?.length || 0})
+                </div>
+                <div className="border border-hairline rounded divide-y divide-hairline">
+                  {currentProject?.members?.map((m) => (
+                    <div key={m.userId} className="px-3 py-2 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2.5">
+                        <img
+                          src={m.user?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${m.user?.name}`}
+                          alt={m.user?.name}
+                          className="w-6 h-6 rounded-full object-cover border border-hairline"
+                        />
+                        <div>
+                          <div className="font-semibold text-ink-primary">{m.user?.name}</div>
+                          <div className="font-mono text-[10px] text-ink-muted">{m.user?.email}</div>
+                        </div>
                       </div>
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
+                        {m.role || 'MEMBER'}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white text-indigo-700 border border-slate-200 shadow-xs">
-                      {m.role}
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100">
-                <div className="text-xs font-semibold text-slate-800 mb-2">Invite Available Team Member</div>
-                <div className="flex items-center space-x-2">
-                  <select
-                    id="inviteUserSelect"
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 px-3 py-2 focus:bg-white focus:border-indigo-600 outline-none"
-                  >
-                    <option value="">Select a user...</option>
-                    {allUsers
-                      ?.filter(u => !currentProject?.members?.some(m => m.userId === u.id))
-                      .map(u => (
-                        <option key={u.id} value={u.id}>{u.name} ({u.email})</option>
-                      ))}
-                  </select>
-                  <button
-                    onClick={() => {
-                      const select = document.getElementById('inviteUserSelect');
-                      if (select?.value) {
-                        onAddMember(select.value);
-                      }
-                    }}
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition shadow-xs"
-                  >
-                    Add
-                  </button>
+              <div>
+                <div className="text-[11px] font-semibold text-ink-secondary mb-2">
+                  Add collaborator
+                </div>
+                <div className="border border-hairline rounded divide-y divide-hairline max-h-48 overflow-y-auto">
+                  {allUsers
+                    .filter((u) => !currentProject?.members?.some((m) => m.userId === u.id))
+                    .map((u) => (
+                      <div key={u.id} className="px-3 py-2 flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2 truncate">
+                          <img
+                            src={u.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name}`}
+                            alt={u.name}
+                            className="w-5 h-5 rounded-full object-cover"
+                          />
+                          <span className="font-medium text-ink-primary truncate">{u.name}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onAddMember(u.id)}
+                          className="px-2.5 py-1 rounded bg-canvas hover:bg-subtle border border-hairline text-[11px] font-semibold text-ink-primary transition-colors"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    ))}
+                  {allUsers.filter((u) => !currentProject?.members?.some((m) => m.userId === u.id)).length === 0 && (
+                    <div className="p-3 text-center text-[11px] text-ink-muted">
+                      All workspace users are already members.
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           </div>
         </div>
       )}
-    </header>
+    </>
   );
 }
