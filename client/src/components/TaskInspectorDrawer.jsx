@@ -17,6 +17,12 @@ import {
   Tag,
   Activity,
   Hash,
+  GitBranch,
+  Ban,
+  Clock,
+  Play,
+  Pause,
+  Square as StopIcon,
 } from 'lucide-react';
 import api from '../api/client';
 import { useSocket } from '../context/SocketContext';
@@ -34,6 +40,7 @@ export default function TaskInspectorDrawer({
   sprints,
   projectLabels,
   allUsers,
+  allProjectTasks,
   onClose,
   onTaskUpdated,
   onTaskDeleted,
@@ -57,6 +64,17 @@ export default function TaskInspectorDrawer({
   const [creatingLabel, setCreatingLabel] = useState(false);
   const [newLabelName, setNewLabelName] = useState('');
   const [newLabelColor, setNewLabelColor] = useState(LABEL_COLORS[0]);
+
+  // Dependencies
+  const [selectedBlockerId, setSelectedBlockerId] = useState('');
+  const [addingBlocker, setAddingBlocker] = useState(false);
+
+  // Time Tracking & Live Timer
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState(0);
+  const [logMinutes, setLogMinutes] = useState('');
+  const [logNote, setLogNote] = useState('');
+  const [submittingTimeLog, setSubmittingTimeLog] = useState(false);
 
   // Delete confirmation popover
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -84,9 +102,20 @@ export default function TaskInspectorDrawer({
     if (taskId) {
       setConfirmDelete(false);
       setSmartAssignRationale(null);
+      setSelectedBlockerId('');
+      setTimerRunning(false);
+      setTimerSeconds(0);
       fetchTaskDetails();
     }
   }, [taskId]);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const interval = setInterval(() => {
+      setTimerSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [timerRunning]);
 
   useEffect(() => {
     if (!socket || !taskId) return;
@@ -250,6 +279,114 @@ export default function TaskInspectorDrawer({
     }
   };
 
+  // Dependencies CRUD
+  const handleAddBlocker = async (e) => {
+    e.preventDefault();
+    if (!selectedBlockerId || addingBlocker) return;
+    setAddingBlocker(true);
+    try {
+      const res = await api.post(`/tasks/${taskId}/dependencies`, {
+        blockerId: selectedBlockerId,
+      });
+      const updatedTask = res.data.task;
+      if (updatedTask) {
+        setTask((prev) => ({ ...prev, ...updatedTask }));
+        onTaskUpdated(updatedTask);
+      } else {
+        await fetchTaskDetails();
+      }
+      setSelectedBlockerId('');
+      addToast('Dependency added.', 'success');
+    } catch (err) {
+      console.error(err);
+      addToast(err.response?.data?.error || 'Failed to add dependency.', 'error');
+    } finally {
+      setAddingBlocker(false);
+    }
+  };
+
+  const handleRemoveDependency = async (depId) => {
+    try {
+      await api.delete(`/tasks/${taskId}/dependencies/${depId}`);
+      setTask((prev) => {
+        const nextBlockedBy = (prev.blockedBy || []).filter((d) => d.id !== depId);
+        const nextBlocking = (prev.blocking || []).filter((d) => d.id !== depId);
+        const updated = { ...prev, blockedBy: nextBlockedBy, blocking: nextBlocking };
+        onTaskUpdated(updated);
+        return updated;
+      });
+      addToast('Dependency removed.', 'info');
+    } catch (err) {
+      console.error(err);
+      addToast('Failed to remove dependency.', 'error');
+    }
+  };
+
+  // Time Tracking CRUD
+  const handleCreateTimeLog = async (minutesToLog, noteText) => {
+    const mins = parseInt(minutesToLog, 10);
+    if (!mins || mins < 1 || mins > 10080) {
+      addToast('Enter between 1 and 10080 minutes.', 'error');
+      return false;
+    }
+    setSubmittingTimeLog(true);
+    try {
+      const res = await api.post(`/tasks/${taskId}/timelogs`, {
+        minutes: mins,
+        note: noteText?.trim() || null,
+      });
+      const createdLog = res.data.timeLog;
+      setTask((prev) => {
+        const nextLogs = [createdLog, ...(prev.timeLogs || [])];
+        const updated = { ...prev, timeLogs: nextLogs };
+        onTaskUpdated(updated);
+        return updated;
+      });
+      addToast(`Logged ${mins}m.`, 'success');
+      return true;
+    } catch (err) {
+      console.error(err);
+      addToast(err.response?.data?.error || 'Failed to log time.', 'error');
+      return false;
+    } finally {
+      setSubmittingTimeLog(false);
+    }
+  };
+
+  const handleManualTimeSubmit = async (e) => {
+    e.preventDefault();
+    const ok = await handleCreateTimeLog(logMinutes, logNote);
+    if (ok) {
+      setLogMinutes('');
+      setLogNote('');
+    }
+  };
+
+  const handleStopAndLogTimer = async () => {
+    setTimerRunning(false);
+    const mins = Math.max(1, Math.round(timerSeconds / 60));
+    const ok = await handleCreateTimeLog(mins, 'Tracked via live timer');
+    if (ok) {
+      setTimerSeconds(0);
+    }
+  };
+
+  const handleDeleteTimeLog = async (logId) => {
+    try {
+      await api.delete(`/tasks/${taskId}/timelogs/${logId}`);
+      setTask((prev) => {
+        const nextLogs = (prev.timeLogs || []).filter((l) => l.id !== logId);
+        const updated = { ...prev, timeLogs: nextLogs };
+        onTaskUpdated(updated);
+        return updated;
+      });
+      addToast('Time log removed.', 'info');
+    } catch (err) {
+      console.error(err);
+      addToast(err.response?.data?.error || 'Failed to remove time log.', 'error');
+    }
+  };
+
   // Comments
   const handleAddComment = async (e) => {
     if (e) e.preventDefault();
@@ -366,10 +503,27 @@ export default function TaskInspectorDrawer({
   const subtaskPct = subtasks.length > 0 ? Math.round((completedSubtasks / subtasks.length) * 100) : 0;
   const assignedLabelIds = new Set((task?.labels || []).map((tl) => tl.labelId || tl.label?.id));
 
+  const blockedByList = task?.blockedBy || [];
+  const blockingList = task?.blocking || [];
+  const existingBlockerIds = new Set(blockedByList.map((d) => d.blockerId || d.blocker?.id));
+  const availableBlockerTasks = (allProjectTasks || []).filter(
+    (t) => t.id !== task?.id && !existingBlockerIds.has(t.id)
+  );
+
+  const timeLogs = task?.timeLogs || [];
+  const totalLoggedMinutes = timeLogs.reduce((sum, l) => sum + (l.minutes || 0), 0);
+  const timerH = String(Math.floor(timerSeconds / 3600)).padStart(2, '0');
+  const timerM = String(Math.floor((timerSeconds % 3600) / 60)).padStart(2, '0');
+  const timerS = String(timerSeconds % 60).padStart(2, '0');
+  const estimatePct =
+    task?.estimatedMinutes > 0
+      ? Math.min(100, Math.round((totalLoggedMinutes / task.estimatedMinutes) * 100))
+      : 0;
+
   return (
     <aside
       aria-label="Task Inspector"
-      className="fixed inset-y-0 right-0 z-40 lg:static lg:z-auto w-full sm:w-[480px] flex-shrink-0 bg-surface border-l border-border-strong flex flex-col h-full shadow-popover lg:shadow-none"
+      className="fixed inset-y-0 right-0 z-50 lg:static lg:z-auto w-full sm:w-[480px] flex-shrink-0 bg-white border-l border-border-strong flex flex-col h-full shadow-popover lg:shadow-none"
     >
       {loading && !task ? (
         <div className="flex-1 flex items-center justify-center">
@@ -426,7 +580,7 @@ export default function TaskInspectorDrawer({
               </button>
 
               {confirmDelete && (
-                <div className="absolute right-8 top-9 bg-surface border border-border-strong rounded-md shadow-popover p-3 w-56 z-50">
+                <div className="absolute right-8 top-9 bg-white border border-border-strong rounded-md shadow-popover p-3 w-56 z-50">
                   <p className="text-xs font-semibold text-ink-primary mb-2">
                     Delete {projectKey}-{task.taskNumber}?
                   </p>
@@ -768,6 +922,250 @@ export default function TaskInspectorDrawer({
                 placeholder="Write specifications, acceptance criteria, or notes..."
                 className="w-full bg-canvas border border-hairline rounded p-3 text-xs text-ink-primary placeholder:text-ink-muted focus:border-ink-primary focus:bg-surface outline-none leading-relaxed transition-colors"
               />
+            </div>
+
+            {/* Task Dependencies */}
+            <div className="border-t border-hairline pt-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-ink-primary flex items-center gap-1.5">
+                  <GitBranch className="w-3.5 h-3.5 text-ink-muted" />
+                  <span>Dependencies</span>
+                </span>
+                {blockedByList.length > 0 && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-[#E04E2A] border border-[#E04E2A]/25 font-mono text-[10px] font-semibold">
+                    <Ban className="w-2.5 h-2.5" />
+                    <span>Blocked ({blockedByList.length})</span>
+                  </span>
+                )}
+              </div>
+
+              {blockedByList.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono uppercase text-ink-muted">Blocked by</div>
+                  {blockedByList.map((dep) => {
+                    const b = dep.blocker;
+                    return (
+                      <div
+                        key={dep.id}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-hairline bg-canvas text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-[10px] font-semibold text-[#E04E2A] shrink-0">
+                            {projectKey}-{b?.taskNumber}
+                          </span>
+                          <span className="truncate font-medium text-ink-primary">{b?.title}</span>
+                          {b?.column?.name && (
+                            <span className="font-mono text-[10px] text-ink-muted shrink-0">
+                              [{b.column.name}]
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDependency(dep.id)}
+                          aria-label="Remove blocker"
+                          className="text-ink-muted hover:text-[#E04E2A] p-0.5 shrink-0"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {blockingList.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono uppercase text-ink-muted">Blocking</div>
+                  {blockingList.map((dep) => {
+                    const blk = dep.blocked;
+                    return (
+                      <div
+                        key={dep.id}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-hairline bg-canvas text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-[10px] font-semibold text-ink-secondary shrink-0">
+                            {projectKey}-{blk?.taskNumber}
+                          </span>
+                          <span className="truncate text-ink-primary">{blk?.title}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDependency(dep.id)}
+                          aria-label="Remove blocking dependency"
+                          className="text-ink-muted hover:text-[#E04E2A] p-0.5 shrink-0"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <form onSubmit={handleAddBlocker} className="flex gap-1.5">
+                <select
+                  aria-label="Add blocker task"
+                  value={selectedBlockerId}
+                  onChange={(e) => setSelectedBlockerId(e.target.value)}
+                  className="flex-1 bg-canvas border border-hairline rounded px-2.5 py-1.5 text-xs text-ink-primary focus:bg-white focus:border-ink-primary outline-none"
+                >
+                  <option value="">Select blocking task...</option>
+                  {availableBlockerTasks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {projectKey}-{t.taskNumber} {t.title}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  disabled={!selectedBlockerId || addingBlocker}
+                  className="px-2.5 py-1.5 rounded bg-subtle hover:bg-border-strong/40 border border-hairline text-xs font-semibold text-ink-primary disabled:opacity-50 transition-colors"
+                >
+                  Add
+                </button>
+              </form>
+            </div>
+
+            {/* Time Tracking & Worklogs */}
+            <div className="border-t border-hairline pt-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-ink-primary flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-ink-muted" />
+                  <span>Time Tracking</span>
+                </span>
+                <div className="flex items-center gap-2 text-[11px] font-mono text-ink-secondary tabular-nums">
+                  <span>
+                    {Math.floor(totalLoggedMinutes / 60)}h {totalLoggedMinutes % 60}m logged
+                  </span>
+                  <span className="text-ink-muted">/</span>
+                  <input
+                    type="number"
+                    min="0"
+                    aria-label="Estimated minutes"
+                    value={task.estimatedMinutes ?? ''}
+                    onChange={(e) =>
+                      setTask({
+                        ...task,
+                        estimatedMinutes: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    onBlur={(e) =>
+                      handleUpdate(
+                        'estimatedMinutes',
+                        e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0)
+                      )
+                    }
+                    placeholder="Est (m)"
+                    className="w-16 bg-canvas border border-hairline rounded px-1.5 py-0.5 text-[11px] font-mono text-ink-primary focus:bg-white focus:border-ink-primary outline-none"
+                  />
+                </div>
+              </div>
+
+              {task.estimatedMinutes > 0 && (
+                <div className="w-full h-1 bg-subtle rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-200 ${
+                      totalLoggedMinutes > task.estimatedMinutes ? 'bg-[#E04E2A]' : 'bg-status-progress'
+                    }`}
+                    style={{ width: `${estimatePct}%` }}
+                  />
+                </div>
+              )}
+
+              {/* Live Timer */}
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-canvas border border-hairline">
+                <div className="font-mono text-sm font-bold text-ink-primary tabular-nums">
+                  {timerH}:{timerM}:{timerS}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {!timerRunning ? (
+                    <button
+                      type="button"
+                      onClick={() => setTimerRunning(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#E04E2A] hover:bg-[#C83F1D] text-white text-[11px] font-semibold transition-colors"
+                    >
+                      <Play className="w-3 h-3" />
+                      <span>{timerSeconds > 0 ? 'Resume' : 'Start'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setTimerRunning(false)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-border-strong text-ink-primary text-[11px] font-semibold hover:bg-subtle transition-colors"
+                    >
+                      <Pause className="w-3 h-3" />
+                      <span>Pause</span>
+                    </button>
+                  )}
+                  {timerSeconds > 0 && (
+                    <button
+                      type="button"
+                      disabled={submittingTimeLog}
+                      onClick={handleStopAndLogTimer}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-ink-primary text-white text-[11px] font-semibold hover:bg-ink-secondary disabled:opacity-50 transition-colors"
+                    >
+                      <StopIcon className="w-3 h-3" />
+                      <span>Stop & Log</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Manual Log Form */}
+              <form onSubmit={handleManualTimeSubmit} className="flex gap-1.5">
+                <input
+                  type="number"
+                  min="1"
+                  max="10080"
+                  value={logMinutes}
+                  onChange={(e) => setLogMinutes(e.target.value)}
+                  placeholder="Mins"
+                  className="w-20 bg-canvas border border-hairline rounded px-2 py-1.5 text-xs font-mono text-ink-primary focus:bg-white focus:border-ink-primary outline-none"
+                />
+                <input
+                  type="text"
+                  value={logNote}
+                  onChange={(e) => setLogNote(e.target.value)}
+                  placeholder="Worklog note (optional)..."
+                  className="flex-1 bg-canvas border border-hairline rounded px-2.5 py-1.5 text-xs text-ink-primary focus:bg-white focus:border-ink-primary outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!logMinutes || submittingTimeLog}
+                  className="px-2.5 py-1.5 rounded bg-subtle hover:bg-border-strong/40 border border-hairline text-xs font-semibold text-ink-primary disabled:opacity-50 transition-colors"
+                >
+                  Log
+                </button>
+              </form>
+
+              {timeLogs.length > 0 && (
+                <div className="space-y-1 max-h-36 overflow-y-auto">
+                  {timeLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-hairline bg-canvas/60 text-[11px]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="font-mono font-semibold text-ink-primary tabular-nums">
+                          {log.minutes}m
+                        </span>{' '}
+                        <span className="font-medium text-ink-secondary">{log.user?.name}</span>
+                        {log.note && <span className="text-ink-muted"> — {log.note}</span>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTimeLog(log.id)}
+                        aria-label="Delete time log"
+                        className="text-ink-muted hover:text-[#E04E2A] p-0.5 shrink-0"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Comments & Activity Tabs */}

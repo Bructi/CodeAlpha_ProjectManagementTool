@@ -69,7 +69,7 @@ export default function NotificationsPopover() {
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 bg-signal text-white font-mono text-[9px] font-semibold min-w-[16px] h-4 px-1 rounded flex items-center justify-center tabular-nums">
+          <span className="absolute top-1.5 right-1.5 bg-[#E04E2A] text-white font-mono text-[9px] font-semibold min-w-[16px] h-4 px-1 rounded flex items-center justify-center tabular-nums z-10">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -78,7 +78,7 @@ export default function NotificationsPopover() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-1.5 w-80 bg-surface border border-border-strong rounded-md shadow-popover z-50 overflow-hidden">
+          <div className="absolute right-0 mt-1.5 w-80 bg-white border border-border-strong rounded-md shadow-popover z-50 overflow-hidden">
             <div className="px-3.5 py-2.5 border-b border-hairline flex items-center justify-between bg-subtle">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-ink-primary">Notifications</span>

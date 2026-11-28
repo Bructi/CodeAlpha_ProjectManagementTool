@@ -1,7 +1,15 @@
 import React from 'react';
 import { Draggable } from '@hello-pangea/dnd';
-import { MessageSquare, Calendar, CheckSquare } from 'lucide-react';
+import { MessageSquare, Calendar, CheckSquare, Ban, Clock } from 'lucide-react';
 import { format } from 'date-fns';
+
+function formatDuration(minutes) {
+  if (!minutes || minutes <= 0) return null;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
 
 const priorityConfig = {
   URGENT: { label: 'Urgent', dot: 'bg-signal', text: 'text-signal' },
@@ -16,6 +24,9 @@ export default function TaskCard({ task, index, projectKey, isSelected, onClick 
   const completedSubtasks = subtasks.filter((s) => s.completed).length;
   const totalSubtasks = subtasks.length || task._count?.subtasks || 0;
   const labels = task.labels || [];
+  const blockersCount = task.blockedBy?.length || 0;
+  const totalLoggedMinutes = (task.timeLogs || []).reduce((sum, l) => sum + (l.minutes || 0), 0);
+  const loggedLabel = formatDuration(totalLoggedMinutes);
 
   return (
     <Draggable draggableId={task.id} index={index}>
@@ -64,9 +75,27 @@ export default function TaskCard({ task, index, projectKey, isSelected, onClick 
             {task.title}
           </h4>
 
-          {/* Labels */}
-          {labels.length > 0 && (
+          {/* Labels & Status Badges */}
+          {(labels.length > 0 || blockersCount > 0 || loggedLabel) && (
             <div className="flex flex-wrap gap-1 mb-2.5">
+              {blockersCount > 0 && (
+                <span
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold border border-[#E04E2A]/30 bg-red-50 text-[#E04E2A]"
+                  title={`Blocked by ${blockersCount} task(s)`}
+                >
+                  <Ban className="w-2.5 h-2.5 shrink-0" />
+                  <span>Blocked ({blockersCount})</span>
+                </span>
+              )}
+              {loggedLabel && (
+                <span
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium border border-hairline bg-subtle text-ink-secondary tabular-nums"
+                  title="Total logged time"
+                >
+                  <Clock className="w-2.5 h-2.5 shrink-0" />
+                  <span>{loggedLabel}</span>
+                </span>
+              )}
               {labels.map((tl) => {
                 const lbl = tl.label || tl;
                 return (

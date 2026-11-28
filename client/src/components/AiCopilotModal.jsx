@@ -211,8 +211,8 @@ export default function AiCopilotModal({
   ];
 
   return (
-    <div className="fixed inset-0 bg-ink-primary/30 z-50 flex items-center justify-center p-4">
-      <div className="bg-surface border border-border-strong rounded-md w-full max-w-3xl shadow-popover flex flex-col h-[640px] max-h-[90vh] overflow-hidden">
+    <div className="fixed inset-0 bg-ink-primary/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+      <div className="bg-white border border-border-strong rounded-md w-full max-w-3xl shadow-popover flex flex-col h-[640px] max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-hairline flex items-center justify-between bg-subtle">
           <div className="flex items-center gap-2.5">

@@ -9,6 +9,7 @@ import KanbanBoard from './components/KanbanBoard';
 import ListView from './components/ListView';
 import MatrixView from './components/MatrixView';
 import InsightsView from './components/InsightsView';
+import MyWorkView from './components/MyWorkView';
 import TaskInspectorDrawer from './components/TaskInspectorDrawer';
 import CreateTaskModal from './components/CreateTaskModal';
 import CreateProjectModal from './components/CreateProjectModal';
@@ -21,6 +22,9 @@ import {
   BarChart3,
   Search,
   Loader2,
+  Inbox,
+  Bookmark,
+  X,
 } from 'lucide-react';
 
 export default function App() {
@@ -36,7 +40,7 @@ export default function App() {
   const [allUsers, setAllUsers] = useState([]);
   const [loadingBoard, setLoadingBoard] = useState(false);
 
-  // View mode: 'board' | 'list' | 'matrix' | 'analytics'
+  // View mode: 'my-work' | 'board' | 'list' | 'matrix' | 'analytics'
   const [viewMode, setViewMode] = useState('board');
 
   // Search & Filters
@@ -44,6 +48,11 @@ export default function App() {
   const [priorityFilter, setPriorityFilter] = useState('ALL');
   const [sprintFilter, setSprintFilter] = useState('ALL');
   const [labelFilter, setLabelFilter] = useState('ALL');
+
+  // Saved Views
+  const [savedViews, setSavedViews] = useState([]);
+  const [showSaveViewInput, setShowSaveViewInput] = useState(false);
+  const [newViewName, setNewViewName] = useState('');
 
   // Drawers & Modals
   const [activeTaskId, setActiveTaskId] = useState(null);
@@ -62,21 +71,25 @@ export default function App() {
     }
   };
 
-  const selectProject = async (proj) => {
+  const selectProject = async (proj, taskToOpen = null) => {
     if (currentProject?.id && currentProject.id !== proj.id) {
       leaveProject(currentProject.id);
     }
-    setActiveTaskId(null);
+    setActiveTaskId(taskToOpen);
     setSprintFilter('ALL');
     setLabelFilter('ALL');
     setLoadingBoard(true);
     try {
-      const res = await api.get(`/projects/${proj.id}`);
-      const loaded = res.data.project;
+      const [projRes, viewsRes] = await Promise.all([
+        api.get(`/projects/${proj.id}`),
+        api.get(`/projects/${proj.id}/views`).catch(() => ({ data: { views: [] } })),
+      ]);
+      const loaded = projRes.data.project;
       setCurrentProject(loaded);
       setColumns(loaded.columns || []);
       setSprints(loaded.sprints || []);
       setLabels(loaded.labels || []);
+      setSavedViews(viewsRes.data.views || []);
       joinProject(proj.id);
     } catch (e) {
       console.error(e);
@@ -258,6 +271,12 @@ export default function App() {
       setLabels((prev) => prev.filter((l) => l.id !== labelId));
     };
 
+    const handleTasksBulkUpdated = () => {
+      if (currentProject) {
+        selectProject(currentProject, activeTaskId);
+      }
+    };
+
     socket.on('task_moved', handleTaskMoved);
     socket.on('task_created', handleTaskCreated);
     socket.on('task_updated', handleTaskUpdated);
@@ -269,6 +288,7 @@ export default function App() {
     socket.on('sprint_deleted', handleSprintDeleted);
     socket.on('label_created', handleLabelCreated);
     socket.on('label_deleted', handleLabelDeleted);
+    socket.on('tasks_bulk_updated', handleTasksBulkUpdated);
 
     return () => {
       socket.off('task_moved', handleTaskMoved);
@@ -282,6 +302,7 @@ export default function App() {
       socket.off('sprint_deleted', handleSprintDeleted);
       socket.off('label_created', handleLabelCreated);
       socket.off('label_deleted', handleLabelDeleted);
+      socket.off('tasks_bulk_updated', handleTasksBulkUpdated);
     };
   }, [socket, currentProject?.id, activeTaskId]);
 
@@ -427,6 +448,68 @@ export default function App() {
     }
   };
 
+  const handleSaveView = async (e) => {
+    e.preventDefault();
+    if (!newViewName.trim() || !currentProject) return;
+    try {
+      const res = await api.post(`/projects/${currentProject.id}/views`, {
+        name: newViewName.trim(),
+        filters: {
+          searchQuery,
+          priorityFilter,
+          sprintFilter,
+          labelFilter,
+          viewMode: viewMode === 'my-work' ? 'board' : viewMode,
+        },
+      });
+      setSavedViews((prev) => [...prev, res.data.view]);
+      setNewViewName('');
+      setShowSaveViewInput(false);
+      addToast(`Saved view "${res.data.view.name}".`, 'success');
+    } catch (err) {
+      console.error(err);
+      addToast('Failed to save view.', 'error');
+    }
+  };
+
+  const handleApplySavedView = (view) => {
+    try {
+      const parsed = typeof view.filters === 'string' ? JSON.parse(view.filters) : view.filters || {};
+      setSearchQuery(parsed.searchQuery || '');
+      setPriorityFilter(parsed.priorityFilter || 'ALL');
+      setSprintFilter(parsed.sprintFilter || 'ALL');
+      setLabelFilter(parsed.labelFilter || 'ALL');
+      if (parsed.viewMode) setViewMode(parsed.viewMode);
+      addToast(`Applied view "${view.name}".`, 'info');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDeleteSavedView = async (e, viewId) => {
+    e.stopPropagation();
+    if (!currentProject) return;
+    try {
+      await api.delete(`/projects/${currentProject.id}/views/${viewId}`);
+      setSavedViews((prev) => prev.filter((v) => v.id !== viewId));
+      addToast('Saved view deleted.', 'info');
+    } catch (err) {
+      console.error(err);
+      addToast('Failed to delete saved view.', 'error');
+    }
+  };
+
+  const handleOpenTaskInProject = async (targetProjectId, targetTaskId) => {
+    if (currentProject?.id === targetProjectId) {
+      setActiveTaskId(targetTaskId);
+      return;
+    }
+    const targetProj = projects.find((p) => p.id === targetProjectId);
+    if (targetProj) {
+      await selectProject(targetProj, targetTaskId);
+    }
+  };
+
   const allFlattenedTasks = useMemo(() => {
     return columns.flatMap((c) => c.tasks || []);
   }, [columns]);
@@ -485,6 +568,7 @@ export default function App() {
   }
 
   const navTabs = [
+    { id: 'my-work', label: 'My Work', icon: Inbox },
     { id: 'board', label: 'Board', icon: Kanban },
     { id: 'list', label: 'List', icon: List },
     { id: 'matrix', label: 'Matrix', icon: Grid2X2 },
@@ -594,6 +678,45 @@ export default function App() {
             <option value="LOW">Low</option>
           </select>
 
+          {/* Save View Button */}
+          {currentProject && (
+            showSaveViewInput ? (
+              <form onSubmit={handleSaveView} className="flex items-center gap-1">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newViewName}
+                  onChange={(e) => setNewViewName(e.target.value)}
+                  placeholder="View name..."
+                  className="w-28 bg-white border border-border-strong rounded px-2 py-1 text-xs text-ink-primary outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-2 py-1 rounded bg-[#E04E2A] text-white text-[11px] font-semibold"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSaveViewInput(false)}
+                  className="p-1 text-ink-muted hover:text-ink-primary"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowSaveViewInput(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-canvas hover:bg-subtle border border-hairline text-xs font-medium text-ink-primary transition-colors"
+                title="Save current filters as a view"
+              >
+                <Bookmark className="w-3 h-3 text-[#E04E2A]" />
+                <span className="hidden sm:inline">Save View</span>
+              </button>
+            )
+          )}
+
           {/* Tabular Progress */}
           <div className="hidden xl:flex items-center gap-2.5 pl-2 border-l border-hairline">
             <span className="font-mono text-[11px] font-semibold text-ink-secondary tabular-nums">
@@ -609,6 +732,41 @@ export default function App() {
         </div>
       </div>
 
+      {/* Saved Views Quick-Switch Bar */}
+      {savedViews.length > 0 && (
+        <div className="border-b border-hairline bg-canvas px-4 lg:px-6 py-1.5 flex items-center gap-2 overflow-x-auto shrink-0">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted shrink-0">
+            Views:
+          </span>
+          {savedViews.map((v) => (
+            <div
+              key={v.id}
+              onClick={() => handleApplySavedView(v)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleApplySavedView(v);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-white border border-hairline hover:border-border-strong text-[11px] font-medium text-ink-primary cursor-pointer shrink-0 transition-colors"
+            >
+              <Bookmark className="w-2.5 h-2.5 text-[#E04E2A]" />
+              <span>{v.name}</span>
+              <button
+                type="button"
+                onClick={(e) => handleDeleteSavedView(e, v.id)}
+                aria-label={`Delete view ${v.name}`}
+                className="text-ink-muted hover:text-[#E04E2A] ml-0.5"
+              >
+                <X className="w-2.5 h-2.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* 3. Main Workspace + Split-Pane Inspector */}
       <main className="flex-1 flex min-h-0 overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
@@ -616,6 +774,15 @@ export default function App() {
             <div className="flex-1 flex items-center justify-center">
               <Loader2 className="w-6 h-6 text-signal animate-spin" />
             </div>
+          ) : viewMode === 'my-work' ? (
+            <MyWorkView
+              onOpenTaskInProject={handleOpenTaskInProject}
+              onTaskMoved={(taskId, targetColumnId, projId) => {
+                if (currentProject?.id === projId) {
+                  selectProject(currentProject, activeTaskId);
+                }
+              }}
+            />
           ) : viewMode === 'board' ? (
             <KanbanBoard
               columns={filteredColumns}
@@ -633,10 +800,13 @@ export default function App() {
             <ListView
               tasks={filteredTasks}
               columns={columns}
+              sprints={sprints}
+              projectId={currentProject?.id}
               projectKey={currentProject?.key || 'PRJ'}
               activeTaskId={activeTaskId}
               onTaskClick={(task) => setActiveTaskId(task.id)}
               onOpenCreateTask={() => setCreateTaskModalOpen(true)}
+              onBulkUpdated={() => selectProject(currentProject, activeTaskId)}
             />
           ) : viewMode === 'matrix' ? (
             <MatrixView
@@ -682,6 +852,7 @@ export default function App() {
             sprints={sprints}
             projectLabels={labels}
             allUsers={allUsers}
+            allProjectTasks={allFlattenedTasks}
             onClose={() => setActiveTaskId(null)}
             onTaskUpdated={handleTaskUpdated}
             onTaskDeleted={handleTaskDeleted}
@@ -699,6 +870,8 @@ export default function App() {
         tasks={allFlattenedTasks}
         projects={projects}
         currentProject={currentProject}
+        savedViews={savedViews}
+        onApplySavedView={handleApplySavedView}
         onSelectTask={(id) => setActiveTaskId(id)}
         onSelectView={(v) => setViewMode(v)}
         onSelectProject={selectProject}
