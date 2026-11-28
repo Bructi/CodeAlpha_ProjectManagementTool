@@ -200,6 +200,22 @@ async function runTests() {
   });
   console.log(`[PASS] AI Magic Tasks Generated: ${aiMagic.status === 200 ? 'OK' : 'FAIL'} (${aiMagic.data.tasks?.length || 0} tasks)`);
 
+  // 12. Security: IDOR check (Alex is not a member of MOB project)
+  const aishaLogin = await request(`${BASE_URL}/auth/login`, { method: 'POST' }, {
+    email: 'aisha@pulse.dev',
+    password: 'password123'
+  });
+  const aishaHeaders = { Authorization: `Bearer ${aishaLogin.data.token}` };
+  const aishaProjects = await request(`${BASE_URL}/projects`, { headers: aishaHeaders });
+  const mobProj = aishaProjects.data.projects.find(p => p.key === 'MOB');
+  const mobBoard = await request(`${BASE_URL}/projects/${mobProj.id}`, { headers: aishaHeaders });
+  const mobTask = mobBoard.data.project.columns[0]?.tasks?.[0] || mobBoard.data.project.columns.flatMap(c => c.tasks)[0];
+  const idorRes = await request(`${BASE_URL}/tasks/${mobTask.id}`, { headers: authHeaders });
+  if (idorRes.status !== 403) {
+    throw new Error(`Expected 403 for cross-project task access, got ${idorRes.status}`);
+  }
+  console.log('[PASS] IDOR protection: cross-project task access rejected with 403');
+
   console.log('\n🎉 ALL INTEGRATION & AI TESTS PASSED!');
   process.exit(0);
 }

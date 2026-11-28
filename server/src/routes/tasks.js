@@ -17,6 +17,19 @@ const TASK_CARD_INCLUDE = {
   _count: { select: { comments: true, subtasks: true } }
 };
 
+async function verifyProjectAccess(projectId, userId) {
+  return prisma.project.findFirst({
+    where: {
+      id: projectId,
+      OR: [
+        { ownerId: userId },
+        { members: { some: { userId } } }
+      ]
+    },
+    select: { id: true }
+  });
+}
+
 async function emitSubtasksUpdated(io, taskId, projectId) {
   if (!io) return [];
   const subtasks = await prisma.subtask.findMany({
@@ -46,6 +59,11 @@ router.post('/', authenticateToken, async (req, res) => {
 
     if (!projectId || !columnId || !title || !title.trim()) {
       return res.status(400).json({ error: 'Project ID, column ID, and title are required' });
+    }
+
+    const hasAccess = await verifyProjectAccess(projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized: not a member of this project' });
     }
 
     const parsedPoints = storyPoints !== undefined ? parseInt(storyPoints, 10) : 1;
@@ -169,6 +187,11 @@ router.get('/:id', authenticateToken, async (req, res) => {
 
     if (!task) return res.status(404).json({ error: 'Task not found' });
 
+    const hasAccess = await verifyProjectAccess(task.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
     res.json({ task });
   } catch (error) {
     console.error('Fetch task details error:', error);
@@ -203,6 +226,11 @@ router.patch('/:id', authenticateToken, async (req, res) => {
 
     if (!existing) {
       return res.status(404).json({ error: 'Task not found' });
+    }
+
+    const hasAccess = await verifyProjectAccess(existing.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
     }
 
     const data = {};
@@ -322,6 +350,19 @@ router.post('/move', authenticateToken, async (req, res) => {
     });
     if (!currentTask) return res.status(404).json({ error: 'Task not found' });
 
+    const hasAccess = await verifyProjectAccess(currentTask.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    const targetCol = await prisma.column.findFirst({
+      where: { id: targetColumnId, projectId: currentTask.projectId },
+      select: { id: true, name: true }
+    });
+    if (!targetCol) {
+      return res.status(400).json({ error: 'Target column does not belong to this project' });
+    }
+
     const updatedTask = await prisma.task.update({
       where: { id: taskId },
       data: {
@@ -333,8 +374,8 @@ router.post('/move', authenticateToken, async (req, res) => {
 
     if (Array.isArray(orderedTaskIds)) {
       const updates = orderedTaskIds.map((id, index) =>
-        prisma.task.update({
-          where: { id },
+        prisma.task.updateMany({
+          where: { id, projectId: currentTask.projectId },
           data: { order: index, columnId: targetColumnId }
         })
       );
@@ -344,13 +385,12 @@ router.post('/move', authenticateToken, async (req, res) => {
     const io = req.app.get('io');
 
     if (currentTask.columnId !== targetColumnId) {
-      const targetCol = await prisma.column.findUnique({ where: { id: targetColumnId }, select: { name: true } });
       await recordActivity({
         projectId: currentTask.projectId,
         taskId,
         actorId: req.user.id,
         action: 'TASK_MOVED',
-        details: `${req.user.name} moved #${currentTask.taskNumber} from ${currentTask.column?.name || 'column'} to ${targetCol?.name || 'column'}`,
+        details: `${req.user.name} moved #${currentTask.taskNumber} from ${currentTask.column?.name || 'column'} to ${targetCol.name}`,
         io
       });
     }
@@ -378,6 +418,11 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     const { id } = req.params;
     const task = await prisma.task.findUnique({ where: { id } });
     if (!task) return res.status(404).json({ error: 'Task not found' });
+
+    const hasAccess = await verifyProjectAccess(task.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
 
     await prisma.task.delete({ where: { id } });
 
@@ -409,6 +454,11 @@ router.post('/:taskId/subtasks', authenticateToken, async (req, res) => {
     const task = await prisma.task.findUnique({ where: { id: taskId } });
     if (!task) {
       return res.status(404).json({ error: 'Task not found' });
+    }
+
+    const hasAccess = await verifyProjectAccess(task.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
     }
 
     const lastSubtask = await prisma.subtask.findFirst({
@@ -449,6 +499,11 @@ router.patch('/:taskId/subtasks/:subtaskId', authenticateToken, async (req, res)
 
     if (!existing) {
       return res.status(404).json({ error: 'Subtask not found' });
+    }
+
+    const hasAccess = await verifyProjectAccess(existing.task.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
     }
 
     const data = {};
@@ -498,6 +553,11 @@ router.delete('/:taskId/subtasks/:subtaskId', authenticateToken, async (req, res
 
     if (!existing) {
       return res.status(404).json({ error: 'Subtask not found' });
+    }
+
+    const hasAccess = await verifyProjectAccess(existing.task.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
     }
 
     await prisma.subtask.delete({ where: { id: subtaskId } });
