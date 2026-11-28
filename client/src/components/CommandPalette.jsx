@@ -1,5 +1,17 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Search, Kanban, List, Grid2X2, BarChart3, Plus, Sparkles, Folder, ArrowRight } from 'lucide-react';
+import {
+  Search,
+  Kanban,
+  List,
+  Grid2X2,
+  BarChart3,
+  Plus,
+  Sparkles,
+  Folder,
+  ArrowRight,
+  Inbox,
+  Bookmark,
+} from 'lucide-react';
 
 export default function CommandPalette({
   open,
@@ -7,6 +19,8 @@ export default function CommandPalette({
   tasks,
   projects,
   currentProject,
+  savedViews,
+  onApplySavedView,
   onSelectTask,
   onSelectView,
   onSelectProject,
@@ -34,6 +48,7 @@ export default function CommandPalette({
     const actions = [
       { id: 'act-new-task', group: 'Actions', label: 'Create New Task', shortcut: 'C', icon: Plus, run: () => onOpenCreateTask(null) },
       { id: 'act-ai', group: 'Actions', label: 'Open AI Copilot', icon: Sparkles, run: () => onOpenAiCopilot() },
+      { id: 'act-view-my-work', group: 'Views', label: 'Switch to My Work (Cross-Project)', icon: Inbox, run: () => onSelectView('my-work') },
       { id: 'act-view-board', group: 'Views', label: 'Switch to Board View', icon: Kanban, run: () => onSelectView('board') },
       { id: 'act-view-list', group: 'Views', label: 'Switch to List View', icon: List, run: () => onSelectView('list') },
       { id: 'act-view-matrix', group: 'Views', label: 'Switch to Priority & Workload Matrix', icon: Grid2X2, run: () => onSelectView('matrix') },
@@ -45,6 +60,19 @@ export default function CommandPalette({
     actions.forEach((a) => {
       if (!q || a.label.toLowerCase().includes(q) || a.group.toLowerCase().includes(q)) {
         results.push(a);
+      }
+    });
+
+    // Saved Views
+    (savedViews || []).forEach((v) => {
+      if (!q || v.name.toLowerCase().includes(q) || 'saved views'.includes(q)) {
+        results.push({
+          id: `view-${v.id}`,
+          group: 'Saved Views',
+          label: `Apply View: ${v.name}`,
+          icon: Bookmark,
+          run: () => onApplySavedView && onApplySavedView(v),
+        });
       }
     });
 
@@ -80,7 +108,7 @@ export default function CommandPalette({
     });
 
     return results;
-  }, [query, tasks, projects, currentProject, onOpenCreateTask, onOpenAiCopilot, onSelectView, onSelectProject, onSelectTask, onSetPriorityFilter]);
+  }, [query, tasks, projects, currentProject, savedViews, onApplySavedView, onOpenCreateTask, onOpenAiCopilot, onSelectView, onSelectProject, onSelectTask, onSetPriorityFilter]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -126,10 +154,10 @@ export default function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Command Palette"
-        className="relative z-10 w-full max-w-xl bg-surface border border-border-strong rounded-md shadow-popover overflow-hidden"
+        className="relative z-10 w-full max-w-xl bg-white border border-border-strong rounded-md shadow-popover overflow-hidden"
       >
         {/* Search Input */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-hairline bg-surface">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-hairline bg-white">
           <Search className="w-4 h-4 text-ink-muted shrink-0" />
           <input
             ref={inputRef}
