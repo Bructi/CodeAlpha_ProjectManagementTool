@@ -14,8 +14,38 @@ const TASK_CARD_INCLUDE = {
   subtasks: { orderBy: { order: 'asc' } },
   labels: { include: { label: true } },
   sprint: { select: { id: true, name: true, status: true } },
+  blockedBy: {
+    include: {
+      blocker: {
+        select: {
+          id: true,
+          taskNumber: true,
+          title: true,
+          columnId: true,
+          column: { select: { id: true, name: true } }
+        }
+      }
+    }
+  },
+  blocking: {
+    include: {
+      blocked: {
+        select: {
+          id: true,
+          taskNumber: true,
+          title: true,
+          columnId: true,
+          column: { select: { id: true, name: true } }
+        }
+      }
+    }
+  },
+  timeLogs: { select: { id: true, minutes: true } },
   _count: { select: { comments: true, subtasks: true } }
 };
+
+const VALID_PRIORITIES = new Set(['URGENT', 'HIGH', 'MEDIUM', 'LOW']);
+const VALID_BULK_ACTIONS = new Set(['MOVE_COLUMN', 'SET_PRIORITY', 'SET_SPRINT', 'DELETE']);
 
 async function verifyProjectAccess(projectId, userId) {
   return prisma.project.findFirst({
@@ -151,7 +181,171 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// Get single task with details, comments, subtasks, labels, sprint, and activity log
+// Cross-project My Work view (must be registered BEFORE /:id)
+router.get('/my-work', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tasks = await prisma.task.findMany({
+      where: {
+        assignees: { some: { userId } },
+        project: {
+          OR: [
+            { ownerId: userId },
+            { members: { some: { userId } } }
+          ]
+        }
+      },
+      include: {
+        project: {
+          select: {
+            id: true,
+            name: true,
+            key: true,
+            columns: {
+              orderBy: { order: 'asc' },
+              select: { id: true, name: true, order: true }
+            }
+          }
+        },
+        column: { select: { id: true, name: true, order: true } },
+        sprint: { select: { id: true, name: true, status: true } },
+        labels: { include: { label: true } },
+        subtasks: { orderBy: { order: 'asc' } },
+        blockedBy: {
+          include: {
+            blocker: {
+              select: {
+                id: true,
+                taskNumber: true,
+                title: true,
+                columnId: true,
+                column: { select: { id: true, name: true } }
+              }
+            }
+          }
+        },
+        blocking: {
+          include: {
+            blocked: {
+              select: {
+                id: true,
+                taskNumber: true,
+                title: true,
+                columnId: true,
+                column: { select: { id: true, name: true } }
+              }
+            }
+          }
+        },
+        timeLogs: { select: { id: true, minutes: true } },
+        _count: { select: { comments: true, subtasks: true } }
+      },
+      orderBy: [
+        { dueDate: 'asc' },
+        { updatedAt: 'desc' }
+      ]
+    });
+
+    res.json({ tasks });
+  } catch (error) {
+    console.error('Fetch my-work error:', error);
+    res.status(500).json({ error: 'Failed to fetch assigned tasks' });
+  }
+});
+
+// Bulk task actions (must be registered BEFORE /:id)
+router.post('/bulk', authenticateToken, async (req, res) => {
+  try {
+    const { projectId, taskIds, action, payload } = req.body;
+
+    if (!projectId || !Array.isArray(taskIds) || taskIds.length === 0 || !VALID_BULK_ACTIONS.has(action)) {
+      return res.status(400).json({ error: 'projectId, non-empty taskIds array, and valid action are required' });
+    }
+
+    const hasAccess = await verifyProjectAccess(projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized: not a member of this project' });
+    }
+
+    const uniqueIds = [...new Set(taskIds.filter(id => typeof id === 'string' && id.trim()))];
+    if (uniqueIds.length === 0) {
+      return res.status(400).json({ error: 'No valid taskIds provided' });
+    }
+
+    const matchingTasks = await prisma.task.findMany({
+      where: { id: { in: uniqueIds }, projectId },
+      select: { id: true }
+    });
+    if (matchingTasks.length !== uniqueIds.length) {
+      return res.status(403).json({ error: 'One or more tasks do not belong to this project' });
+    }
+
+    if (action === 'MOVE_COLUMN') {
+      const columnId = payload?.columnId;
+      if (!columnId) {
+        return res.status(400).json({ error: 'payload.columnId is required for MOVE_COLUMN' });
+      }
+      const col = await prisma.column.findFirst({ where: { id: columnId, projectId }, select: { id: true } });
+      if (!col) {
+        return res.status(400).json({ error: 'Target column does not belong to this project' });
+      }
+      await prisma.$transaction([
+        prisma.task.updateMany({
+          where: { id: { in: uniqueIds }, projectId },
+          data: { columnId }
+        })
+      ]);
+    } else if (action === 'SET_PRIORITY') {
+      const priority = payload?.priority;
+      if (!VALID_PRIORITIES.has(priority)) {
+        return res.status(400).json({ error: 'Invalid priority for SET_PRIORITY' });
+      }
+      await prisma.$transaction([
+        prisma.task.updateMany({
+          where: { id: { in: uniqueIds }, projectId },
+          data: { priority }
+        })
+      ]);
+    } else if (action === 'SET_SPRINT') {
+      const sprintId = payload?.sprintId || null;
+      if (sprintId) {
+        const sprint = await prisma.sprint.findFirst({ where: { id: sprintId, projectId }, select: { id: true } });
+        if (!sprint) {
+          return res.status(400).json({ error: 'Target sprint does not belong to this project' });
+        }
+      }
+      await prisma.$transaction([
+        prisma.task.updateMany({
+          where: { id: { in: uniqueIds }, projectId },
+          data: { sprintId }
+        })
+      ]);
+    } else if (action === 'DELETE') {
+      await prisma.$transaction([
+        prisma.task.deleteMany({
+          where: { id: { in: uniqueIds }, projectId }
+        })
+      ]);
+    }
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`project:${projectId}`).emit('tasks_bulk_updated', {
+        projectId,
+        taskIds: uniqueIds,
+        action,
+        payload: payload || {}
+      });
+    }
+
+    res.json({ success: true, count: uniqueIds.length });
+  } catch (error) {
+    console.error('Bulk task action error:', error);
+    res.status(500).json({ error: 'Failed to execute bulk task action' });
+  }
+});
+
+// Get single task with details, comments, subtasks, labels, sprint, dependencies, timelogs, and activity log
 router.get('/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -169,6 +363,38 @@ router.get('/:id', authenticateToken, async (req, res) => {
         },
         subtasks: { orderBy: { order: 'asc' } },
         labels: { include: { label: true } },
+        blockedBy: {
+          include: {
+            blocker: {
+              select: {
+                id: true,
+                taskNumber: true,
+                title: true,
+                columnId: true,
+                column: { select: { id: true, name: true } }
+              }
+            }
+          }
+        },
+        blocking: {
+          include: {
+            blocked: {
+              select: {
+                id: true,
+                taskNumber: true,
+                title: true,
+                columnId: true,
+                column: { select: { id: true, name: true } }
+              }
+            }
+          }
+        },
+        timeLogs: {
+          orderBy: { loggedAt: 'desc' },
+          include: {
+            user: { select: { id: true, name: true, avatarUrl: true } }
+          }
+        },
         comments: {
           orderBy: { createdAt: 'asc' },
           include: {
@@ -212,6 +438,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
       columnId,
       sprintId,
       storyPoints,
+      estimatedMinutes,
       labelIds
     } = req.body;
 
@@ -249,6 +476,17 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         return res.status(400).json({ error: 'storyPoints must be a non-negative integer' });
       }
       data.storyPoints = parsedPoints;
+    }
+    if (estimatedMinutes !== undefined) {
+      if (estimatedMinutes === null || estimatedMinutes === '') {
+        data.estimatedMinutes = null;
+      } else {
+        const parsedEst = parseInt(estimatedMinutes, 10);
+        if (Number.isNaN(parsedEst) || parsedEst < 0) {
+          return res.status(400).json({ error: 'estimatedMinutes must be a non-negative integer' });
+        }
+        data.estimatedMinutes = parsedEst;
+      }
     }
 
     if (Array.isArray(assigneeIds)) {
@@ -569,6 +807,250 @@ router.delete('/:taskId/subtasks/:subtaskId', authenticateToken, async (req, res
   } catch (error) {
     console.error('Delete subtask error:', error);
     res.status(500).json({ error: 'Failed to delete subtask' });
+  }
+});
+
+// Add a dependency (blockerId blocks :id) with cycle detection
+router.post('/:id/dependencies', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { blockerId } = req.body;
+
+    if (!blockerId) {
+      return res.status(400).json({ error: 'blockerId is required' });
+    }
+    if (blockerId === id) {
+      return res.status(400).json({ error: 'A task cannot depend on itself' });
+    }
+
+    const [task, blockerTask] = await Promise.all([
+      prisma.task.findUnique({ where: { id }, select: { id: true, projectId: true, taskNumber: true } }),
+      prisma.task.findUnique({ where: { id: blockerId }, select: { id: true, projectId: true, taskNumber: true } })
+    ]);
+
+    if (!task || !blockerTask) {
+      return res.status(404).json({ error: 'Task or blocker task not found' });
+    }
+    if (task.projectId !== blockerTask.projectId) {
+      return res.status(400).json({ error: 'Dependencies must be within the same project' });
+    }
+
+    const hasAccess = await verifyProjectAccess(task.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    // BFS cycle detection: check if `id` already blocks `blockerId` transitively
+    const projectDeps = await prisma.taskDependency.findMany({
+      where: { blocker: { projectId: task.projectId } },
+      select: { blockerId: true, blockedId: true }
+    });
+    const adj = new Map();
+    for (const d of projectDeps) {
+      if (!adj.has(d.blockerId)) adj.set(d.blockerId, []);
+      adj.get(d.blockerId).push(d.blockedId);
+    }
+
+    const visited = new Set([id]);
+    const queue = [id];
+    let hasCycle = false;
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      const nextList = adj.get(curr) || [];
+      for (const nxt of nextList) {
+        if (nxt === blockerId) {
+          hasCycle = true;
+          break;
+        }
+        if (!visited.has(nxt)) {
+          visited.add(nxt);
+          queue.push(nxt);
+        }
+      }
+      if (hasCycle) break;
+    }
+
+    if (hasCycle) {
+      return res.status(400).json({ error: 'Circular dependency detected: this would create a cycle' });
+    }
+
+    const dependency = await prisma.taskDependency.create({
+      data: { blockerId, blockedId: id },
+      include: {
+        blocker: {
+          select: {
+            id: true,
+            taskNumber: true,
+            title: true,
+            columnId: true,
+            column: { select: { id: true, name: true } }
+          }
+        }
+      }
+    });
+
+    const updatedTask = await prisma.task.findUnique({
+      where: { id },
+      include: TASK_CARD_INCLUDE
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`project:${task.projectId}`).emit('task_updated', updatedTask);
+    }
+
+    res.status(201).json({ dependency, task: updatedTask });
+  } catch (error) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'Dependency already exists' });
+    }
+    console.error('Add dependency error:', error);
+    res.status(500).json({ error: 'Failed to add dependency' });
+  }
+});
+
+// Remove a dependency
+router.delete('/:id/dependencies/:depId', authenticateToken, async (req, res) => {
+  try {
+    const { id, depId } = req.params;
+
+    const dep = await prisma.taskDependency.findFirst({
+      where: {
+        id: depId,
+        OR: [{ blockedId: id }, { blockerId: id }]
+      },
+      include: {
+        blocked: { select: { projectId: true } }
+      }
+    });
+
+    if (!dep) {
+      return res.status(404).json({ error: 'Dependency not found' });
+    }
+
+    const hasAccess = await verifyProjectAccess(dep.blocked.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    await prisma.taskDependency.delete({ where: { id: depId } });
+
+    const updatedTask = await prisma.task.findUnique({
+      where: { id },
+      include: TASK_CARD_INCLUDE
+    });
+
+    const io = req.app.get('io');
+    if (io && updatedTask) {
+      io.to(`project:${dep.blocked.projectId}`).emit('task_updated', updatedTask);
+    }
+
+    res.json({ message: 'Dependency removed', task: updatedTask });
+  } catch (error) {
+    console.error('Delete dependency error:', error);
+    res.status(500).json({ error: 'Failed to remove dependency' });
+  }
+});
+
+// Log time on a task
+router.post('/:id/timelogs', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { minutes, note } = req.body;
+
+    const parsedMinutes = parseInt(minutes, 10);
+    if (Number.isNaN(parsedMinutes) || parsedMinutes < 1 || parsedMinutes > 10080) {
+      return res.status(400).json({ error: 'minutes must be an integer between 1 and 10080' });
+    }
+
+    const task = await prisma.task.findUnique({
+      where: { id },
+      select: { id: true, projectId: true }
+    });
+    if (!task) {
+      return res.status(404).json({ error: 'Task not found' });
+    }
+
+    const hasAccess = await verifyProjectAccess(task.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    const timeLog = await prisma.timeLog.create({
+      data: {
+        taskId: id,
+        userId: req.user.id,
+        minutes: parsedMinutes,
+        note: note ? String(note).trim() : null
+      },
+      include: {
+        user: { select: { id: true, name: true, avatarUrl: true } }
+      }
+    });
+
+    const updatedTask = await prisma.task.findUnique({
+      where: { id },
+      include: TASK_CARD_INCLUDE
+    });
+
+    const io = req.app.get('io');
+    if (io && updatedTask) {
+      io.to(`project:${task.projectId}`).emit('task_updated', updatedTask);
+    }
+
+    res.status(201).json({ timeLog });
+  } catch (error) {
+    console.error('Create timelog error:', error);
+    res.status(500).json({ error: 'Failed to log time' });
+  }
+});
+
+// Delete a time log
+router.delete('/:id/timelogs/:logId', authenticateToken, async (req, res) => {
+  try {
+    const { id, logId } = req.params;
+
+    const log = await prisma.timeLog.findFirst({
+      where: { id: logId, taskId: id },
+      include: {
+        task: {
+          select: {
+            projectId: true,
+            project: { select: { ownerId: true } }
+          }
+        }
+      }
+    });
+
+    if (!log) {
+      return res.status(404).json({ error: 'Time log not found' });
+    }
+
+    const hasAccess = await verifyProjectAccess(log.task.projectId, req.user.id);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    if (log.userId !== req.user.id && log.task.project.ownerId !== req.user.id) {
+      return res.status(403).json({ error: 'Only the log author or project owner can delete this time log' });
+    }
+
+    await prisma.timeLog.delete({ where: { id: logId } });
+
+    const updatedTask = await prisma.task.findUnique({
+      where: { id },
+      include: TASK_CARD_INCLUDE
+    });
+
+    const io = req.app.get('io');
+    if (io && updatedTask) {
+      io.to(`project:${log.task.projectId}`).emit('task_updated', updatedTask);
+    }
+
+    res.json({ message: 'Time log deleted' });
+  } catch (error) {
+    console.error('Delete timelog error:', error);
+    res.status(500).json({ error: 'Failed to delete time log' });
   }
 });
 

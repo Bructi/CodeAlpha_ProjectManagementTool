@@ -5,6 +5,9 @@ async function seed() {
   console.log('🌱 Starting comprehensive database seed with enterprise teams, bosses & Unsplash portraits...');
 
   // Clear existing
+  await prisma.savedView.deleteMany();
+  await prisma.timeLog.deleteMany();
+  await prisma.taskDependency.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.comment.deleteMany();
@@ -106,7 +109,14 @@ async function seed() {
         email: u.email,
         name: u.name,
         passwordHash,
-        avatarUrl: u.avatarUrl
+        avatarUrl: u.avatarUrl,
+        title: u.title || 'Team Member',
+        department: u.department || 'Engineering',
+        location: u.location || 'San Francisco, CA',
+        timezone: u.timezone || 'America/Los_Angeles',
+        availability: u.availability || 'AVAILABLE',
+        skills: u.skills || 'TypeScript, React, Node.js',
+        bio: u.bio || `${u.name} is a core contributor at Pulse.`
       }
     });
   }
@@ -513,6 +523,54 @@ async function seed() {
       message: 'Elena Rostova commented on #PLS-1: Integrate Gemini AI Copilot',
       linkUrl: `/projects/${p1.id}?task=${t1.id}`
     }
+  });
+
+  // 5. Sample Dependencies, TimeLogs & SavedViews
+  await prisma.taskDependency.create({
+    data: {
+      blockerId: t3.id,
+      blockedId: t5.id
+    }
+  });
+
+  await prisma.timeLog.createMany({
+    data: [
+      {
+        taskId: t1.id,
+        userId: createdUsers['alex@pulse.dev'].id,
+        minutes: 95,
+        note: 'Configured Gemini Flash fallback chain and JSON schema validation'
+      },
+      {
+        taskId: t1.id,
+        userId: createdUsers['priya@pulse.dev'].id,
+        minutes: 45,
+        note: 'Reviewed latency benchmarks and error handling'
+      },
+      {
+        taskId: t2.id,
+        userId: createdUsers['sarah@pulse.dev'].id,
+        minutes: 120,
+        note: 'Built Swiss-grid segmented view switcher'
+      }
+    ]
+  });
+
+  await prisma.savedView.createMany({
+    data: [
+      {
+        name: 'Urgent & High',
+        filters: JSON.stringify({ priority: 'HIGH' }),
+        projectId: p1.id,
+        userId: createdUsers['elena@pulse.dev'].id
+      },
+      {
+        name: 'Active Cycle',
+        filters: JSON.stringify({ sprintId: p1SprintActive.id }),
+        projectId: p1.id,
+        userId: createdUsers['alex@pulse.dev'].id
+      }
+    ]
   });
 
   console.log('✅ Seeding complete! Populated 14 corporate employees & bosses, 2 active projects, 12 tasks with rich comments.');

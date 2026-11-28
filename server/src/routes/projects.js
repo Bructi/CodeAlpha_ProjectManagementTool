@@ -122,6 +122,33 @@ router.get('/:id', authenticateToken, async (req, res) => {
                 subtasks: { orderBy: { order: 'asc' } },
                 labels: { include: { label: true } },
                 sprint: { select: { id: true, name: true, status: true } },
+                blockedBy: {
+                  include: {
+                    blocker: {
+                      select: {
+                        id: true,
+                        taskNumber: true,
+                        title: true,
+                        columnId: true,
+                        column: { select: { id: true, name: true } }
+                      }
+                    }
+                  }
+                },
+                blocking: {
+                  include: {
+                    blocked: {
+                      select: {
+                        id: true,
+                        taskNumber: true,
+                        title: true,
+                        columnId: true,
+                        column: { select: { id: true, name: true } }
+                      }
+                    }
+                  }
+                },
+                timeLogs: { select: { id: true, minutes: true } },
                 _count: { select: { comments: true, subtasks: true } }
               }
             }
@@ -320,6 +347,99 @@ router.get('/:id/activity', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Fetch activity error:', error);
     res.status(500).json({ error: 'Failed to fetch project activity' });
+  }
+});
+
+// List saved views for a project
+router.get('/:id/views', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const project = await verifyProjectMember(id, req.user.id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found or unauthorized' });
+    }
+
+    const views = await prisma.savedView.findMany({
+      where: { projectId: id },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    res.json({ views });
+  } catch (error) {
+    console.error('Fetch saved views error:', error);
+    res.status(500).json({ error: 'Failed to fetch saved views' });
+  }
+});
+
+// Create a saved view in a project
+router.post('/:id/views', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, filters } = req.body;
+
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      return res.status(400).json({ error: 'View name is required' });
+    }
+
+    const project = await verifyProjectMember(id, req.user.id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found or unauthorized' });
+    }
+
+    let filtersStr = '{}';
+    if (typeof filters === 'string') {
+      try {
+        JSON.parse(filters);
+        filtersStr = filters;
+      } catch {
+        return res.status(400).json({ error: 'filters must be valid JSON' });
+      }
+    } else if (filters && typeof filters === 'object') {
+      filtersStr = JSON.stringify(filters);
+    }
+
+    const view = await prisma.savedView.create({
+      data: {
+        name: name.trim(),
+        filters: filtersStr,
+        projectId: id,
+        userId: req.user.id
+      }
+    });
+
+    res.status(201).json({ view });
+  } catch (error) {
+    console.error('Create saved view error:', error);
+    res.status(500).json({ error: 'Failed to create saved view' });
+  }
+});
+
+// Delete a saved view
+router.delete('/:id/views/:viewId', authenticateToken, async (req, res) => {
+  try {
+    const { id, viewId } = req.params;
+    const project = await verifyProjectMember(id, req.user.id);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found or unauthorized' });
+    }
+
+    const view = await prisma.savedView.findFirst({
+      where: { id: viewId, projectId: id }
+    });
+    if (!view) {
+      return res.status(404).json({ error: 'Saved view not found' });
+    }
+
+    if (view.userId !== req.user.id && project.ownerId !== req.user.id) {
+      return res.status(403).json({ error: 'Only the view creator or project owner can delete this view' });
+    }
+
+    await prisma.savedView.delete({ where: { id: viewId } });
+
+    res.json({ message: 'Saved view deleted successfully' });
+  } catch (error) {
+    console.error('Delete saved view error:', error);
+    res.status(500).json({ error: 'Failed to delete saved view' });
   }
 });
 
