@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   Plus,
   Users,
@@ -10,11 +10,11 @@ import {
   Layers,
   X,
   UserCog,
-} from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useSocket } from '../context/SocketContext';
-import NotificationsPopover from './NotificationsPopover';
-import ProfileModal from './ProfileModal';
+} from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { useSocket } from "../context/SocketContext";
+import NotificationsPopover from "./NotificationsPopover";
+import ProfileModal from "./ProfileModal";
 
 export default function Navbar({
   projects,
@@ -37,23 +37,23 @@ export default function Navbar({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
-  const activeSprint = (sprints || []).find((s) => s.status === 'ACTIVE');
+  const activeSprint = (sprints || []).find((s) => s.status === "ACTIVE");
 
   return (
     <>
-      <header className="h-12 border-b border-hairline bg-surface px-4 lg:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
+      <header className="sticky top-0 z-30 flex items-center justify-between h-12 gap-3 px-4 border-b border-hairline bg-surface lg:px-6">
         {/* Left: Studio Mark, Project Switcher & Active Cycle Pill */}
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
-            <div className="w-7 h-7 rounded bg-ink-primary flex items-center justify-center">
+            <div className="flex items-center justify-center rounded w-7 h-7 bg-ink-primary">
               <div className="w-3 h-3 border-2 border-surface rounded-[2px]" />
             </div>
-            <span className="font-bold text-sm tracking-tight text-ink-primary hidden sm:inline">
+            <span className="hidden text-sm font-bold tracking-tight text-ink-primary sm:inline">
               Pulse
             </span>
           </div>
 
-          <div className="h-4 w-px bg-hairline shrink-0" />
+          <div className="w-px h-4 bg-hairline shrink-0" />
 
           {/* Project Selector */}
           <div className="relative">
@@ -63,23 +63,28 @@ export default function Navbar({
               className="flex items-center gap-2 px-2.5 py-1 rounded bg-canvas hover:bg-subtle border border-hairline transition-colors text-xs font-semibold text-ink-primary"
             >
               <span className="font-mono text-[10px] font-semibold text-signal bg-signal-tint px-1.5 py-0.5 rounded border border-signal/20">
-                {currentProject?.key || 'PRJ'}
+                {currentProject?.key || "PRJ"}
               </span>
               <span className="max-w-[140px] sm:max-w-[180px] truncate">
-                {currentProject?.name || 'Select Project'}
+                {currentProject?.name || "Select Project"}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-ink-muted shrink-0" />
             </button>
 
             {projectDropdownOpen && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setProjectDropdownOpen(false)} />
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setProjectDropdownOpen(false)}
+                />
                 <div className="absolute left-0 mt-1.5 w-72 bg-white border border-border-strong rounded-md shadow-popover z-50 py-1 overflow-hidden">
                   <div className="px-3 py-2 text-[11px] font-semibold text-ink-secondary bg-subtle border-b border-hairline flex items-center justify-between">
                     <span>Projects</span>
-                    <span className="font-mono text-[10px] text-ink-muted tabular-nums">{projects.length}</span>
+                    <span className="font-mono text-[10px] text-ink-muted tabular-nums">
+                      {projects.length}
+                    </span>
                   </div>
-                  <div className="max-h-60 overflow-y-auto divide-y divide-hairline">
+                  <div className="overflow-y-auto divide-y max-h-60 divide-hairline">
                     {projects.map((proj) => (
                       <button
                         type="button"
@@ -90,12 +95,14 @@ export default function Navbar({
                         }}
                         className={`w-full text-left px-3 py-2 flex items-center justify-between text-xs hover:bg-canvas transition-colors ${
                           proj.id === currentProject?.id
-                            ? 'text-ink-primary font-semibold bg-signal-tint/40'
-                            : 'text-ink-secondary'
+                            ? "text-ink-primary font-semibold bg-signal-tint/40"
+                            : "text-ink-secondary"
                         }`}
                       >
                         <div className="flex items-center gap-2 truncate">
-                          <span className="font-mono text-[10px] text-ink-muted">[{proj.key}]</span>
+                          <span className="font-mono text-[10px] text-ink-muted">
+                            [{proj.key}]
+                          </span>
                           <span className="truncate">{proj.name}</span>
                         </div>
                         {proj.id === currentProject?.id && (
@@ -127,27 +134,31 @@ export default function Navbar({
             <button
               type="button"
               onClick={() =>
-                onSelectSprintFilter(sprintFilter === activeSprint.id ? 'ALL' : activeSprint.id)
+                onSelectSprintFilter(
+                  sprintFilter === activeSprint.id ? "ALL" : activeSprint.id,
+                )
               }
               title={
                 sprintFilter === activeSprint.id
-                  ? 'Showing active cycle (click to show all)'
-                  : 'Click to filter by active cycle'
+                  ? "Showing active cycle (click to show all)"
+                  : "Click to filter by active cycle"
               }
               className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-medium transition-colors ${
                 sprintFilter === activeSprint.id
-                  ? 'bg-signal-tint border-signal/30 text-signal font-semibold'
-                  : 'bg-canvas border-hairline text-ink-secondary hover:border-border-strong'
+                  ? "bg-signal-tint border-signal/30 text-signal font-semibold"
+                  : "bg-canvas border-hairline text-ink-secondary hover:border-border-strong"
               }`}
             >
               <Layers className="w-3 h-3" />
-              <span className="max-w-[160px] truncate">{activeSprint.name}</span>
+              <span className="max-w-[160px] truncate">
+                {activeSprint.name}
+              </span>
             </button>
           )}
         </div>
 
         {/* Center: Command Palette Trigger & Live Presence */}
-        <div className="flex items-center gap-3 flex-1 justify-center max-w-md">
+        <div className="flex items-center justify-center flex-1 max-w-md gap-3">
           <button
             type="button"
             onClick={onOpenCommandPalette}
@@ -155,7 +166,9 @@ export default function Navbar({
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Search tasks, jump, or run actions...</span>
+              <span className="truncate">
+                Search tasks, jump, or run actions...
+              </span>
             </span>
             <kbd className="hidden sm:inline-block font-mono text-[10px] bg-surface border border-hairline text-ink-secondary px-1.5 py-0.2 rounded shrink-0">
               ⌘K
@@ -167,23 +180,30 @@ export default function Navbar({
             className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded bg-canvas border border-hairline shrink-0"
             title={
               presence.length > 0
-                ? `Online: ${presence.map((p) => p.name).join(', ')}`
-                : 'Only you on this board'
+                ? `Online: ${presence.map((p) => p.name).join(", ")}`
+                : "Only you on this board"
             }
           >
             <span className="w-1.5 h-1.5 rounded-full bg-status-done" />
             <div className="flex items-center -space-x-1.5">
               {presence.length > 0 ? (
-                presence.slice(0, 4).map((peer, i) => (
-                  <img
-                    key={peer.userId || i}
-                    src={peer.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${peer.name}`}
-                    alt={peer.name}
-                    className="w-5 h-5 rounded-full ring-1 ring-surface object-cover"
-                  />
-                ))
+                presence
+                  .slice(0, 4)
+                  .map((peer, i) => (
+                    <img
+                      key={peer.userId || i}
+                      src={
+                        peer.avatarUrl ||
+                        `https://api.dicebear.com/7.x/initials/svg?seed=${peer.name}`
+                      }
+                      alt={peer.name}
+                      className="object-cover w-5 h-5 rounded-full ring-1 ring-surface"
+                    />
+                  ))
               ) : (
-                <span className="font-mono text-[10px] text-ink-muted px-0.5 tabular-nums">1</span>
+                <span className="font-mono text-[10px] text-ink-muted px-0.5 tabular-nums">
+                  1
+                </span>
               )}
             </div>
           </div>
@@ -194,7 +214,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={onOpenAiCopilot}
-            className="flex items-center gap-1.5 bg-surface hover:bg-subtle border border-border-strong active:scale-[0.98] text-ink-primary px-2.5 py-1.5 rounded text-xs font-semibold transition-colors transition-transform duration-150"
+            className="flex items-center gap-1.5 bg-surface hover:bg-subtle border border-border-strong active:scale-[0.98] text-ink-primary px-2.5 py-1.5 rounded text-xs font-semibold transition-transform duration-150"
             title="Open AI Copilot"
           >
             <Sparkles className="w-3.5 h-3.5 text-signal" />
@@ -204,7 +224,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => onOpenCreateTask(null)}
-            className="flex items-center gap-1.5 bg-[#E04E2A] hover:bg-[#C83F1D] active:scale-[0.98] text-white px-3 py-1.5 rounded text-xs font-semibold transition-colors transition-transform duration-150"
+            className="flex items-center gap-1.5 bg-[#E04E2A] hover:bg-[#C83F1D] active:scale-[0.98] text-white px-3 py-1.5 rounded text-xs font-semibold transition-transform duration-150"
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">New Task</span>
@@ -217,7 +237,7 @@ export default function Navbar({
             type="button"
             onClick={() => setMembersModalOpen(true)}
             aria-label="Project members"
-            className="w-10 h-10 flex items-center justify-center text-ink-secondary hover:text-ink-primary hover:bg-subtle rounded transition-colors"
+            className="flex items-center justify-center w-10 h-10 transition-colors rounded text-ink-secondary hover:text-ink-primary hover:bg-subtle"
             title="Project members"
           >
             <Users className="w-4 h-4" />
@@ -231,26 +251,38 @@ export default function Navbar({
               type="button"
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               aria-label="User menu"
-              className="w-10 h-10 flex items-center justify-center rounded hover:bg-subtle transition-colors"
+              className="flex items-center justify-center w-10 h-10 transition-colors rounded hover:bg-subtle"
               title={`${user?.name} (${user?.email})`}
             >
               <img
-                src={user?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name}`}
+                src={
+                  user?.avatarUrl ||
+                  `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name}`
+                }
                 alt={user?.name}
-                className="w-6 h-6 rounded-full border border-border-strong object-cover"
+                className="object-cover w-6 h-6 border rounded-full border-border-strong"
               />
             </button>
 
             {userMenuOpen && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setUserMenuOpen(false)} />
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setUserMenuOpen(false)}
+                />
                 <div className="absolute right-0 mt-1.5 w-60 bg-white border border-border-strong rounded-md shadow-popover z-50 overflow-hidden">
                   <div className="px-3.5 py-2.5 border-b border-hairline bg-subtle">
-                    <div className="text-xs font-semibold text-ink-primary truncate">{user?.name}</div>
+                    <div className="text-xs font-semibold truncate text-ink-primary">
+                      {user?.name}
+                    </div>
                     {user?.title && (
-                      <div className="text-[11px] text-ink-secondary truncate">{user.title}</div>
+                      <div className="text-[11px] text-ink-secondary truncate">
+                        {user.title}
+                      </div>
                     )}
-                    <div className="font-mono text-[10px] text-ink-muted truncate">{user?.email}</div>
+                    <div className="font-mono text-[10px] text-ink-muted truncate">
+                      {user?.email}
+                    </div>
                   </div>
                   <div className="p-1.5 space-y-0.5 bg-white">
                     <button
@@ -286,11 +318,15 @@ export default function Navbar({
       {/* Project Members Modal */}
       {membersModalOpen && (
         <div className="fixed inset-0 bg-ink-primary/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-border-strong rounded-md w-full max-w-md shadow-popover overflow-hidden">
+          <div className="w-full max-w-md overflow-hidden bg-white border rounded-md border-border-strong shadow-popover">
             <div className="px-5 py-3.5 border-b border-hairline bg-subtle flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-ink-primary">Project Members</h3>
-                <p className="text-[11px] text-ink-secondary">{currentProject?.name}</p>
+                <h3 className="text-sm font-semibold text-ink-primary">
+                  Project Members
+                </h3>
+                <p className="text-[11px] text-ink-secondary">
+                  {currentProject?.name}
+                </p>
               </div>
               <button
                 type="button"
@@ -307,22 +343,32 @@ export default function Navbar({
                 <div className="text-[11px] font-semibold text-ink-secondary mb-2">
                   Current members ({currentProject?.members?.length || 0})
                 </div>
-                <div className="border border-hairline rounded divide-y divide-hairline">
+                <div className="border divide-y rounded border-hairline divide-hairline">
                   {currentProject?.members?.map((m) => (
-                    <div key={m.userId} className="px-3 py-2 flex items-center justify-between text-xs">
+                    <div
+                      key={m.userId}
+                      className="flex items-center justify-between px-3 py-2 text-xs"
+                    >
                       <div className="flex items-center gap-2.5">
                         <img
-                          src={m.user?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${m.user?.name}`}
+                          src={
+                            m.user?.avatarUrl ||
+                            `https://api.dicebear.com/7.x/initials/svg?seed=${m.user?.name}`
+                          }
                           alt={m.user?.name}
-                          className="w-6 h-6 rounded-full object-cover border border-hairline"
+                          className="object-cover w-6 h-6 border rounded-full border-hairline"
                         />
                         <div>
-                          <div className="font-semibold text-ink-primary">{m.user?.name}</div>
-                          <div className="font-mono text-[10px] text-ink-muted">{m.user?.email}</div>
+                          <div className="font-semibold text-ink-primary">
+                            {m.user?.name}
+                          </div>
+                          <div className="font-mono text-[10px] text-ink-muted">
+                            {m.user?.email}
+                          </div>
                         </div>
                       </div>
                       <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
-                        {m.role || 'MEMBER'}
+                        {m.role || "MEMBER"}
                       </span>
                     </div>
                   ))}
@@ -333,18 +379,31 @@ export default function Navbar({
                 <div className="text-[11px] font-semibold text-ink-secondary mb-2">
                   Add collaborator
                 </div>
-                <div className="border border-hairline rounded divide-y divide-hairline max-h-48 overflow-y-auto">
+                <div className="overflow-y-auto border divide-y rounded border-hairline divide-hairline max-h-48">
                   {allUsers
-                    .filter((u) => !currentProject?.members?.some((m) => m.userId === u.id))
+                    .filter(
+                      (u) =>
+                        !currentProject?.members?.some(
+                          (m) => m.userId === u.id,
+                        ),
+                    )
                     .map((u) => (
-                      <div key={u.id} className="px-3 py-2 flex items-center justify-between text-xs">
+                      <div
+                        key={u.id}
+                        className="flex items-center justify-between px-3 py-2 text-xs"
+                      >
                         <div className="flex items-center gap-2 truncate">
                           <img
-                            src={u.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name}`}
+                            src={
+                              u.avatarUrl ||
+                              `https://api.dicebear.com/7.x/initials/svg?seed=${u.name}`
+                            }
                             alt={u.name}
-                            className="w-5 h-5 rounded-full object-cover"
+                            className="object-cover w-5 h-5 rounded-full"
                           />
-                          <span className="font-medium text-ink-primary truncate">{u.name}</span>
+                          <span className="font-medium truncate text-ink-primary">
+                            {u.name}
+                          </span>
                         </div>
                         <button
                           type="button"
@@ -355,7 +414,10 @@ export default function Navbar({
                         </button>
                       </div>
                     ))}
-                  {allUsers.filter((u) => !currentProject?.members?.some((m) => m.userId === u.id)).length === 0 && (
+                  {allUsers.filter(
+                    (u) =>
+                      !currentProject?.members?.some((m) => m.userId === u.id),
+                  ).length === 0 && (
                     <div className="p-3 text-center text-[11px] text-ink-muted">
                       All workspace users are already members.
                     </div>
@@ -368,7 +430,9 @@ export default function Navbar({
       )}
 
       {/* Profile Modal */}
-      {profileModalOpen && <ProfileModal onClose={() => setProfileModalOpen(false)} />}
+      {profileModalOpen && (
+        <ProfileModal onClose={() => setProfileModalOpen(false)} />
+      )}
     </>
   );
 }
